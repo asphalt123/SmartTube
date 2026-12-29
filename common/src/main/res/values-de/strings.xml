@@ -728,7 +728,6 @@
     <string name="channel_unblocked">Blockierung aufgehoben</string>
     <string name="header_blocked_channels">Blockierte Kanäle</string>
     <string name="msg_no_blocked_channels">Keine blockierten Kanäle</string>
-<<<<<<< HEAD
     <string name="player_time_stretching">Audio-Time-Stretching</string>
     <string name="player_time_stretching_desc">Die Stimme klingt auch bei Geschwindigkeitsänderungen natürlich. Auf einigen Geräten kann dies zu einer erheblichen Leistungseinbuße führen.</string>
     <string name="queue_respects_playback_mode">Warteschlange berücksichtigt Wiedergabemodus</string>
@@ -764,7 +763,4 @@
         <item quantity="one">%s Sekunde</item>
         <item quantity="other">%s Sekunden</item>
     </plurals>
-=======
-    <string name="new_video_counter">Zähler für neue Videos bei angehefteten Kanälen anzeigen</string>
->>>>>>> d2009bc6b (feat: new videos counter for pinned channels)
 </resources>

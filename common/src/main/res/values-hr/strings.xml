@@ -494,7 +494,6 @@
     <string name="auto_frame_rate_modes">Podržani načini</string>
     <string name="loading">Učitavanje…</string>
     <string name="hide_streams">Sakrij strujanja iz Pretplata</string>
-<<<<<<< HEAD
     <string name="not_supported_by_device">Uređaj ne podržava ovu značajku</string>
     <string name="video_buffer_size_lowest">Najmanji</string>
     <string name="video_buffer_size_highest">Najveći</string>
@@ -768,7 +767,4 @@
         <item quantity="few">%s sekunde</item>
         <item quantity="other">%s sekundi</item>
     </plurals>
-=======
-    <string name="new_video_counter">Prikaži brojač novih videa na prikvačenim kanalima</string>
->>>>>>> d2009bc6b (feat: new videos counter for pinned channels)
 </resources>

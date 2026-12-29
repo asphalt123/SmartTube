@@ -410,7 +410,6 @@
     <string name="skip_codec_profile_check_desc">Pradedant leisti vaizdo įrašą netikrinti, ar kodekas yra palaikomas. Gali padėti, jei programinėje įrangoje yra klaidų.</string>
     <string name="force_sw_codec">Naudoti programinį vaizdo dekoderį</string>
     <string name="force_sw_codec_desc">Gali atkurti beveik bet kurį vaizdo įrašą, bet atkūrimo sparta yra labai maža.</string>
-<<<<<<< HEAD
     <string name="not_supported_by_device">Įrenginys nepalaiko šios funkcijos</string>
     <string name="video_buffer_size_none">Nėra</string>
     <string name="video_buffer_size_lowest">Mažiausias</string>
@@ -767,7 +766,4 @@
         <item quantity="many">%s sekundės</item>
         <item quantity="other">%s sekundžių</item>
     </plurals>
-=======
-    <string name="new_video_counter">Rodyti naujų vaizdo įrašų skaitiklį prisegtuose kanaluose</string>
->>>>>>> d2009bc6b (feat: new videos counter for pinned channels)
 </resources>

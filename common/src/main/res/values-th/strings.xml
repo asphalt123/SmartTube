@@ -323,7 +323,6 @@
     <string name="update_error">อัปเดตข้อผิดพลาด</string>
     <string name="hide_shorts_from_history">ซ่อน shorts จากประวัติการเข้าชม</string>
     <string name="disable_screensaver">Disable screensaver</string>
-<<<<<<< HEAD
     <string name="not_supported_by_device">อุปกรณ์ไม่รองรับฟีเจอร์นี้</string>
     <string name="video_buffer_size_none">ไม่มี</string>
     <string name="video_buffer_size_lowest">ต่ำสุด</string>
@@ -762,7 +761,4 @@
     <plurals name="seconds">
         <item quantity="other">%s วินาที</item>
     </plurals>
-=======
-    <string name="new_video_counter">แสดงตัวนับวิดีโอใหม่บนช่องที่ปักหมุด</string>
->>>>>>> d2009bc6b (feat: new videos counter for pinned channels)
 </resources>

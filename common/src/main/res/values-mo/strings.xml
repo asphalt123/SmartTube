@@ -127,7 +127,6 @@
     <string name="player_show_clock">Show clock</string>
     <string name="player_show_remaining_time">Show remaining time</string>
     <string name="open_channel_uploads">Open channel videos</string>
-<<<<<<< HEAD
     <string name="playback_queue_category_title">Coadă de redare</string>
     <string name="not_supported_by_device">Dispozitivul nu acceptă această funcție</string>
     <string name="video_buffer_size_none">Nimic</string>
@@ -764,7 +763,4 @@
         <item quantity="one">%s secundă</item>
         <item quantity="other">%s de secunde</item>
     </plurals>
-=======
-    <string name="new_video_counter">Afișați contorul de videoclipuri noi pe canalele fixate</string>
->>>>>>> d2009bc6b (feat: new videos counter for pinned channels)
 </resources>
