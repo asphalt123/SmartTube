@@ -27,12 +27,17 @@ jobs:
           distribution: 'temurin'
           cache: 'gradle'
 
-      - name: Update Version Name
+      - name: Update Version Name and Code
         id: get_version
         run: |
           # Keep the original code to make the nightly and original builds interchangeable
           sed -i "s/versionName \"\(.*\)\"/versionName \"\1-nightly-${{ github.run_number }}\"/" smarttubetv/build.gradle
           echo "VERSION_NAME=$(grep "versionName" smarttubetv/build.gradle | head -n 1 | awk -F'"' '{print $2}')" >> $GITHUB_OUTPUT
+          # Increase versionCode on each build so the update checker detects new nightlies
+          BASE_VERSION_CODE=$(grep -E '^[[:space:]]*versionCode [0-9]+' smarttubetv/build.gradle | head -n 1 | awk '{print $2}')
+          NEW_VERSION_CODE=$((BASE_VERSION_CODE + ${{ github.run_number }}))
+          sed -i "s/^\([[:space:]]*versionCode \)[0-9]\+/\1${NEW_VERSION_CODE}/" smarttubetv/build.gradle
+          echo "VERSION_CODE=${NEW_VERSION_CODE}" >> $GITHUB_OUTPUT
 
       - name: Configure Build Signing
         if: ${{ env.HAS_SIGNING_KEY == 'true' }}
