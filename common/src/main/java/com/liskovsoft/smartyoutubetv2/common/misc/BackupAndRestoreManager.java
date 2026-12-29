@@ -777,7 +777,9 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
         addDir(dirs, FileHelpers.getExternalMediaDirectory(mContext));
         addDir(dirs, new File(externalDir, "Download"));
         addDir(dirs, new File(externalDir, "Downloads"));
-        addDir(dirs, new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), BackupAndRestoreHelper.BACKUP_FOLDER_NAME));
+        if (VERSION.SDK_INT >= 19) {
+            addDir(dirs, new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), BackupAndRestoreHelper.BACKUP_FOLDER_NAME));
+        }
         addDir(dirs, new File(externalDir, "data"));
         addDir(dirs, externalDir);
 
