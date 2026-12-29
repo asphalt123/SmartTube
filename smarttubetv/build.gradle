@@ -1,5 +1,9 @@
 apply from: gradle.ext.sharedModulesConstants
 
+ext {
+    conscryptVersion = '2.5.3'
+}
+
 buildscript {
     repositories {
         google()

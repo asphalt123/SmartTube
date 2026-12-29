@@ -8,6 +8,7 @@ import com.liskovsoft.sharedutils.prefs.SharedPreferencesBase;
 public class AppPreferences extends SharedPreferencesBase {
     @SuppressLint("StaticFieldLeak")
     private static AppPreferences sInstance;
+    private static final String PREFS_DIR = "app_prefs";
     private static final String STATE_UPDATER_DATA = "state_updater_data";
     private static final String CHANNEL_GROUP_DATA = "channel_group_data";
     private static final String SIDEBAR_DATA = "sidebar_data";
@@ -25,14 +26,6 @@ public class AppPreferences extends SharedPreferencesBase {
         }
 
         return sInstance;
-    }
-
-    public String getData(String key) {
-        return getString(key, null);
-    }
-
-    public void setData(String key, String data) {
-        putString(key, data);
     }
 
     public String getBootResolution() {
@@ -81,5 +74,10 @@ public class AppPreferences extends SharedPreferencesBase {
 
     public void setWebProxyEnabled(boolean enabled) {
         putBoolean(WEB_PROXY_ENABLED, enabled);
+    }
+
+    @Override
+    protected String getPrefsDir() {
+        return PREFS_DIR;
     }
 }
