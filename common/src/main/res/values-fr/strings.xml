@@ -124,6 +124,8 @@
     <string name="player_seek_preview">Aperçu pendant la navigation vidéo</string>
     <string name="color_scheme_dark_grey_oled">Gris foncé (OLED)</string>
     <string name="channels_section_sorting">Tri des sections de chaînes</string>
+    <string name="pinned_channels_sorting">Tri des chaînes épinglées</string>
+    <string name="sorting_manual">Manuel</string>
     <string name="sorting_by_new_content">Nouveau contenu</string>
     <string name="sorting_alphabetically">Ordre alphabétique</string>
     <string name="sorting_last_viewed">Dernier visionnage</string>
@@ -503,6 +505,8 @@
     <string name="disable_history">Désactiver l\'historique</string>
     <string name="enable_history">Activer l\'historique</string>
     <string name="clear_history">Effacer l\'historique</string>
+    <string name="clear_all_history">Effacer tout l\'historique</string>
+    <string name="history_cleared">Historique effacé</string>
     <string name="chapters">Chapitres</string>
     <string name="card_multiline_subtitle">Sous-titres multilignes</string>
     <string name="auto_frame_rate_modes">Modes supportés</string>
