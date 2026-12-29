@@ -130,6 +130,8 @@
     <string name="player_seek_preview">Preview while seeking</string>
     <string name="color_scheme_dark_grey_oled">Dark Grey (OLED)</string>
     <string name="channels_section_sorting">Channels section sorting</string>
+    <string name="pinned_channels_sorting">Pinned channels sorting</string>
+    <string name="sorting_manual">Manual</string>
     <string name="sorting_by_new_content">New content</string>
     <string name="sorting_alphabetically">Alphabetically</string>
     <string name="sorting_last_viewed">Last viewed</string>
@@ -537,6 +539,8 @@
     <string name="disable_history">Disable history</string>
     <string name="enable_history">Enable history</string>
     <string name="clear_history">Clear history</string>
+    <string name="clear_all_history">Clear all history</string>
+    <string name="history_cleared">History cleared</string>
     <string name="chapters">Chapters</string>
     <string name="card_multiline_subtitle">Multiline subtitles</string>
     <string name="auto_frame_rate_modes">Supported modes</string>

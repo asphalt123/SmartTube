@@ -400,8 +400,24 @@ public class MediaServiceManager implements OnAccountChange {
     }
 
     public void clearHistory(Context context, Runnable onFinish) {
-        RxHelper.runAsyncUser(mContentService::clearHistory, onFinish);
-        VideoStateService.instance(context).clear(); // even for the logged users this needed too
+        VideoStateService stateService = VideoStateService.instance(context);
+        if (stateService != null) {
+            stateService.clear(); // even for the logged users this needed too; also works offline
+            stateService.persistNow();
+        }
+
+        Runnable finish = () -> {
+            if (onFinish != null) {
+                onFinish.run();
+            }
+        };
+
+        RxHelper.runAsyncUser(mContentService::clearHistory,
+                error -> {
+                    Log.e(TAG, "clearHistory error: %s", error.getMessage());
+                    finish.run(); // local history is already cleared
+                },
+                finish);
     }
 
     public void clearSearchHistory() {

@@ -10,6 +10,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.BrowsePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
+import com.liskovsoft.smartyoutubetv2.common.app.presenters.service.SidebarService;
 import com.liskovsoft.smartyoutubetv2.common.prefs.DeArrowData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
@@ -58,6 +59,7 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
         appendThumbSource(settingsPresenter);
         //appendCardTitleLines(settingsPresenter);
         appendChannelSortingCategory(settingsPresenter);
+        appendPinnedChannelSortingCategory(settingsPresenter);
         //appendPlaylistsCategoryStyle(settingsPresenter);
         appendScaleUI(settingsPresenter);
         if (Build.VERSION.SDK_INT > 19) {
@@ -204,6 +206,22 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
         }
 
         settingsPresenter.appendRadioCategory(getContext().getString(R.string.channels_section_sorting), options);
+    }
+
+    private void appendPinnedChannelSortingCategory(AppDialogPresenter settingsPresenter) {
+        List<OptionItem> options = new ArrayList<>();
+
+        for (int[] pair : new int[][] {
+                {R.string.sorting_manual, MainUIData.PINNED_CHANNEL_SORTING_MANUAL},
+                {R.string.sorting_alphabetically, MainUIData.PINNED_CHANNEL_SORTING_NAME}}) {
+            options.add(UiOptionItem.from(getContext().getString(pair[0]), optionItem -> {
+                mMainUIData.setPinnedChannelSorting(pair[1]);
+                SidebarService.instance(getContext()).applyPinnedChannelSorting();
+                BrowsePresenter.instance(getContext()).updateSections();
+            }, mMainUIData.getPinnedChannelSorting() == pair[1]));
+        }
+
+        settingsPresenter.appendRadioCategory(getContext().getString(R.string.pinned_channels_sorting), options);
     }
 
     private void appendPlaylistsCategoryStyle(AppDialogPresenter settingsPresenter) {

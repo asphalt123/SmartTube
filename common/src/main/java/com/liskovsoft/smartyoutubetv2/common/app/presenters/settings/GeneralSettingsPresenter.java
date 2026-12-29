@@ -556,6 +556,17 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         }
 
         settingsPresenter.appendRadioCategory(getContext().getString(R.string.header_history), options);
+
+        settingsPresenter.appendSingleButton(
+                UiOptionItem.from(getContext().getString(R.string.clear_all_history),
+                        optionItem -> AppDialogUtil.showConfirmationDialog(
+                                getContext(),
+                                getContext().getString(R.string.clear_all_history),
+                                () -> MediaServiceManager.instance().clearHistory(getContext(), () -> {
+                                    settingsPresenter.closeDialog();
+                                    BrowsePresenter.instance(getContext()).refresh();
+                                    MessageHelpers.showMessage(getContext(), R.string.history_cleared);
+                                }))));
     }
 
     private void appendMiscCategory(AppDialogPresenter settingsPresenter) {

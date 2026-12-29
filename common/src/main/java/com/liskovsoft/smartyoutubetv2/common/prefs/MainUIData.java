@@ -26,6 +26,8 @@ public class MainUIData extends DataChangeBase {
     public static final int CHANNEL_SORTING_DEFAULT = 2;
     public static final int CHANNEL_SORTING_LAST_VIEWED = 3;
     public static final int CHANNEL_SORTING_NAME2 = 4;
+    public static final int PINNED_CHANNEL_SORTING_MANUAL = 0;
+    public static final int PINNED_CHANNEL_SORTING_NAME = 1;
     public static final int PLAYLISTS_STYLE_GRID = 0;
     public static final int PLAYLISTS_STYLE_ROWS = 1;
     public static final long MENU_ITEM_RECENT_PLAYLIST = 1;
@@ -100,6 +102,7 @@ public class MainUIData extends DataChangeBase {
     private final List<ColorScheme> mColorSchemes = new ArrayList<>();
     private int mColorSchemeIndex;
     private int mChannelCategorySorting;
+    private int mPinnedChannelSorting;
     private int mPlaylistsStyle;
     private boolean mIsUploadsOldLookEnabled;
     private boolean mIsUploadsAutoLoadEnabled;
@@ -217,6 +220,15 @@ public class MainUIData extends DataChangeBase {
 
     public void setChannelCategorySorting(int type) {
         mChannelCategorySorting = type;
+        persistState();
+    }
+
+    public int getPinnedChannelSorting() {
+        return mPinnedChannelSorting;
+    }
+
+    public void setPinnedChannelSorting(int type) {
+        mPinnedChannelSorting = type;
         persistState();
     }
 
@@ -459,6 +471,7 @@ public class MainUIData extends DataChangeBase {
         mIsUnlocalizedTitlesEnabled = Helpers.parseBoolean(split, 22, false);
         mUiTweaks = Helpers.parseLong(split, 23, UI_TWEAK_DEFAULT);
         mIsNewVideoCounterEnabled = Helpers.parseBoolean(split, 24, false);
+        mPinnedChannelSorting = Helpers.parseInt(split, 25, PINNED_CHANNEL_SORTING_MANUAL);
 
         int idx = -1;
         for (Long menuItem : MENU_ITEM_DEFAULT_ORDER) {
@@ -506,7 +519,7 @@ public class MainUIData extends DataChangeBase {
                 mIsUploadsOldLookEnabled, mIsUploadsAutoLoadEnabled, mCardTextScrollSpeed, mMenuItems, mTopButtons,
                 null, mThumbQuality, mIsCardMultilineSubtitleEnabled, Helpers.mergeList(mMenuItemsOrdered),
                 mIsChannelsFilterEnabled, mIsChannelSearchBarEnabled, mIsPinnedChannelRowsEnabled, mCardPreviewType,
-                mIsUnlocalizedTitlesEnabled, mUiTweaks, mIsNewVideoCounterEnabled));
+                mIsUnlocalizedTitlesEnabled, mUiTweaks, mIsNewVideoCounterEnabled, mPinnedChannelSorting));
     }
 
     public static class ColorScheme {

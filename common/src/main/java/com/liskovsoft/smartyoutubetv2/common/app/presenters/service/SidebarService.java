@@ -9,7 +9,9 @@ import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPreferences;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -58,9 +60,16 @@ public class SidebarService {
         } else {
             mPinnedItems.add(item);
         }
+
+        int resultIdx = idx;
+
+        if (isPinnedChannelSortingEnabled() && sortPinnedChannelsAlphabetically()) {
+            resultIdx = mPinnedItems.indexOf(item);
+        }
+
         persistState();
 
-        return idx;
+        return resultIdx;
     }
 
     public void removePinnedItem(Video item) {
@@ -187,6 +196,11 @@ public class SidebarService {
             mPinnedItems.remove(current);
 
             mPinnedItems.add(index + shift, current);
+
+            if (isPinnedChannelSortingEnabled()) {
+                sortPinnedChannelsAlphabetically();
+            }
+
             persistState();
         }
     }
@@ -304,6 +318,8 @@ public class SidebarService {
         enableSection(MediaGroup.TYPE_SETTINGS, true);
 
         cleanupPinnedItems();
+
+        applyPinnedChannelSorting();
     }
 
     private void transferOldPinnedItems() {
@@ -320,5 +336,65 @@ public class SidebarService {
 
     public void persistState() {
         mPrefs.setSidebarData(Helpers.mergeData(mPinnedItems, mBootSectionId, mIsSettingsSectionEnabled));
+    }
+
+    public void applyPinnedChannelSorting() {
+        if (isPinnedChannelSortingEnabled() && sortPinnedChannelsAlphabetically()) {
+            persistState();
+        }
+    }
+
+    private boolean isPinnedChannelSortingEnabled() {
+        return MainUIData.instance(mContext).getPinnedChannelSorting() == MainUIData.PINNED_CHANNEL_SORTING_NAME;
+    }
+
+    /**
+     * Reorder only pinned channel rows (not section headers or pinned playlists)
+     * inside the slots they already occupy.
+     */
+    private boolean sortPinnedChannelsAlphabetically() {
+        List<Integer> slots = new ArrayList<>();
+        List<Video> channels = new ArrayList<>();
+
+        for (int i = 0; i < mPinnedItems.size(); i++) {
+            Video item = mPinnedItems.get(i);
+            if (isPinnedChannel(item)) {
+                slots.add(i);
+                channels.add(item);
+            }
+        }
+
+        if (channels.size() < 2) {
+            return false;
+        }
+
+        List<Video> sorted = new ArrayList<>(channels);
+        Collections.sort(sorted, (first, second) ->
+                Helpers.compareToIgnoreCase(getPinnedChannelTitle(first), getPinnedChannelTitle(second)));
+
+        boolean changed = false;
+
+        for (int i = 0; i < slots.size(); i++) {
+            int index = slots.get(i);
+            Video item = sorted.get(i);
+            if (mPinnedItems.get(index) != item) {
+                mPinnedItems.set(index, item);
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
+    private static boolean isPinnedChannel(Video item) {
+        return item != null && item.sectionId == -1 && item.channelId != null && !item.hasPlaylist() && !item.hasVideo();
+    }
+
+    private static String getPinnedChannelTitle(Video item) {
+        String title = item.getTitle();
+        if (title == null) {
+            title = item.getAuthor();
+        }
+        return title != null ? title : "";
     }
 }

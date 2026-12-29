@@ -85,6 +85,11 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
     private final Map<Integer, String> mPinnedChannelIds = new HashMap<>(); // sectionId -> channelId
     private final Map<Integer, String> mOriginalTitles = new HashMap<>(); // sectionId -> original title (without counter)
     private final List<Disposable> mCounterActions = new ArrayList<>();
+    private final BlockedChannelData.BlockedChannelListener mBlockedChannelListener = () -> {
+        if (isHomeSection()) {
+            refresh(false);
+        }
+    };
 
     private BrowsePresenter(Context context) {
         super(context);
@@ -126,6 +131,8 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         if (getView() == null) {
             return;
         }
+
+        BlockedChannelData.instance(getContext()).addListener(mBlockedChannelListener);
 
         updateSections();
 
@@ -428,6 +435,9 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
     @Override
     public void onViewDestroyed() {
         super.onViewDestroyed();
+        if (getContext() != null) {
+            BlockedChannelData.instance(getContext()).removeListener(mBlockedChannelListener);
+        }
         RxHelper.disposeActions(mCounterActions);
         if (mCounterRefreshRunnable != null) {
             mCounterResetHandler.removeCallbacks(mCounterRefreshRunnable);
@@ -1054,21 +1064,45 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
             return;
         }
 
-        Helpers.removeIf(mediaGroups, value -> Helpers.containsAny(
-                value.getTitle(),
-                "Primetime", // Free movies and shows row
-                "News", // Top news
-                "news", // Top news
-                "NBA TV", // Sports
-                "The Life of a Showgirl", // Taylor Swift ADS
-                "FIFA", // Sports (FIFA World Cup 2026™)
-                "FORMULA 1" // Sports (FORMULA 1 BRITISH GRAND PRIX)
-        ) || Helpers.equalsAny(
-                value.getTitle(),
-                //getContext().getString(R.string.news_row_name),
-                getContext().getString(R.string.breaking_news_row_name),
-                getContext().getString(R.string.covid_news_row_name)
-        ));
+        BlockedChannelData blockedChannelData = BlockedChannelData.instance(getContext());
+
+        Helpers.removeIf(mediaGroups, value -> {
+            if (value == null) {
+                return true;
+            }
+
+            if (Helpers.containsAny(
+                    value.getTitle(),
+                    "Primetime", // Free movies and shows row
+                    "News", // Top news
+                    "news", // Top news
+                    "NBA TV", // Sports
+                    "The Life of a Showgirl", // Taylor Swift ADS
+                    "FIFA", // Sports (FIFA World Cup 2026™)
+                    "FORMULA 1" // Sports (FORMULA 1 BRITISH GRAND PRIX)
+            ) || Helpers.equalsAny(
+                    value.getTitle(),
+                    //getContext().getString(R.string.news_row_name),
+                    getContext().getString(R.string.breaking_news_row_name),
+                    getContext().getString(R.string.covid_news_row_name)
+            )) {
+                return true;
+            }
+
+            if (!blockedChannelData.isEmpty()) {
+                List<MediaItem> mediaItems = value.getMediaItems();
+
+                if (mediaItems != null) {
+                    Helpers.removeIf(mediaItems, item -> {
+                        Video video = Video.from(item);
+                        return video != null && !video.isChapter &&
+                                blockedChannelData.containsChannel(video.channelId, video.getAuthor());
+                    });
+                }
+            }
+
+            return value.isEmpty();
+        });
     }
 
     private int moveToTopIfNeeded(MediaGroup mediaGroup) {
