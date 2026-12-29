@@ -31,7 +31,9 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
         super(context);
         mUpdateChecker = new AppUpdateChecker(context, this);
         mSettingsPresenter = AppDialogPresenter.instance(context);
-        mUpdateManifestUrls = context.getResources().getStringArray(R.array.update_urls);
+        // The update manifest is the GitHub release URL of the fork
+        String githubReleaseUrl = context.getResources().getString(R.string.github_release_url);
+        mUpdateManifestUrls = new String[]{githubReleaseUrl};
     }
 
     public static AppUpdatePresenter instance(Context context) {
