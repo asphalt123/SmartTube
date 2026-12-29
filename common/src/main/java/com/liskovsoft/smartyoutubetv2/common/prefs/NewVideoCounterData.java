@@ -21,7 +21,7 @@ public class NewVideoCounterData {
         restoreState();
     }
 
-    public static NewVideoCounterData instance(Context context) {
+    public static synchronized NewVideoCounterData instance(Context context) {
         if (sInstance == null) {
             sInstance = new NewVideoCounterData(context.getApplicationContext());
         }
@@ -29,18 +29,18 @@ public class NewVideoCounterData {
         return sInstance;
     }
 
-    public String getLastKnownVideoData(int sectionId) {
+    public synchronized String getLastKnownVideoData(int sectionId) {
         return mLastKnownVideoData.get(sectionId);
     }
 
-    public void setLastKnownVideoData(int sectionId, String videoData) {
+    public synchronized void setLastKnownVideoData(int sectionId, String videoData) {
         if (videoData != null) {
             mLastKnownVideoData.put(sectionId, videoData);
             persistState();
         }
     }
 
-    public void removeChannel(int sectionId) {
+    public synchronized void removeChannel(int sectionId) {
         mLastKnownVideoData.remove(sectionId);
         persistState();
     }

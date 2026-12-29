@@ -49,16 +49,25 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import io.reactivex.Observable;
+import io.reactivex.android.schedulers.AndroidSchedulers;
 import io.reactivex.disposables.Disposable;
+import io.reactivex.schedulers.Schedulers;
 
 public class BrowsePresenter extends BasePresenter<BrowseView> implements SectionPresenter, VideoGroupPresenter {
     private static final String TAG = BrowsePresenter.class.getSimpleName();
+    private static final int COUNTER_FETCH_CONCURRENCY = 2;
+    private static final long COUNTER_FETCH_DELAY_MS = 3_000; // Let the Home feed start/load first
+    private static final long COUNTER_ACTION_DEBOUNCE_MS = 500;
+    private static final long COUNTER_CACHE_TTL_MS = 5 * 60 * 1_000;
+    private static final long COUNTER_TITLE_UPDATE_DEBOUNCE_MS = 150;
     @SuppressLint("StaticFieldLeak")
     private static BrowsePresenter sInstance;
     private final List<BrowseSection> mSections;
@@ -79,12 +88,16 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
     private int mBootstrapSectionId = -1;
     // New video counter fields
     private final Handler mCounterResetHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mDeferredCounterFetchRunnable = this::fetchNewVideoCounts;
+    private final Runnable mApplyCounterTitlesRunnable = this::applyPendingCounterTitles;
     private Runnable mCounterResetRunnable;
     private Runnable mCounterRefreshRunnable;
     // Map: sectionId -> newest known video data (String: timestamp_videoId) from RSS feed
-    private final Map<Integer, String> mCurrentNewestVideoData = new HashMap<>();
-    private final Map<Integer, String> mPinnedChannelIds = new HashMap<>(); // sectionId -> channelId
+    private final Map<Integer, String> mCurrentNewestVideoData = new ConcurrentHashMap<>();
     private final Map<Integer, String> mOriginalTitles = new HashMap<>(); // sectionId -> original title (without counter)
+    private final Map<Integer, Integer> mPendingCounterTitles = new LinkedHashMap<>();
+    private final Map<Integer, Integer> mNewVideoCounts = new ConcurrentHashMap<>();
+    private final Map<Integer, Long> mLastCounterFetchTimeMs = new ConcurrentHashMap<>();
     private final List<Disposable> mCounterActions = new ArrayList<>();
     private final BlockedChannelData.BlockedChannelListener mBlockedChannelListener = () -> {
         if (isHomeSection()) {
@@ -147,6 +160,9 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
             mCounterRefreshRunnable = new Runnable() {
                 @Override
                 public void run() {
+                    if (getView() == null) {
+                        return;
+                    }
                     fetchNewVideoCounts();
                     mCounterResetHandler.postDelayed(this, 20 * 60 * 1_000);
                 }
@@ -321,7 +337,8 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
         refreshSections();
 
-        fetchNewVideoCounts();
+        // Defer RSS fetches so the initial Home feed and UI are not delayed
+        scheduleFetchNewVideoCounts(COUNTER_FETCH_DELAY_MS);
     }
 
     private void refreshSections() {
@@ -440,6 +457,13 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
             BlockedChannelData.instance(getContext()).removeListener(mBlockedChannelListener);
         }
         RxHelper.disposeActions(mCounterActions);
+        mCounterResetHandler.removeCallbacks(mDeferredCounterFetchRunnable);
+        mCounterResetHandler.removeCallbacks(mApplyCounterTitlesRunnable);
+        mPendingCounterTitles.clear();
+        if (mCounterResetRunnable != null) {
+            mCounterResetHandler.removeCallbacks(mCounterResetRunnable);
+            mCounterResetRunnable = null;
+        }
         if (mCounterRefreshRunnable != null) {
             mCounterResetHandler.removeCallbacks(mCounterRefreshRunnable);
             mCounterRefreshRunnable = null;
@@ -634,8 +658,8 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         }
         getView().addSection(idx, newSection);
 
-        // Immediately fetch baseline or counter for the newly pinned channel
-        fetchNewVideoCounts();
+        // Fetch baseline or counter for the newly pinned channel shortly after
+        scheduleFetchNewVideoCounts(COUNTER_ACTION_DEBOUNCE_MS);
     }
 
     public void pinItem(String title, int resId, ErrorFragmentData data) {
@@ -1288,8 +1312,18 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
     }
 
     private BrowseSection createPinnedSection(Video item) {
-        return new BrowseSection(
+        BrowseSection section = new BrowseSection(
                 item.getId(), item.getTitle(), enableRows(item) ? BrowseSection.TYPE_ROW : BrowseSection.TYPE_GRID, R.drawable.icon_pin, item.getCardImageUrl(), false, item);
+
+        if (getMainUIData().isNewVideoCounterEnabled()) {
+            Integer cachedCount = mNewVideoCounts.get(section.getId());
+            String title = section.getTitle();
+            if (cachedCount != null && cachedCount > 0 && title != null) {
+                section.setTitle("(" + cachedCount + ") " + title.replaceFirst("^\\(\\d+\\)\\s+", ""));
+            }
+        }
+
+        return section;
     }
 
     private boolean enableRows(Video item) {
@@ -1396,129 +1430,188 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
     // ==================== New Video Counter ====================
 
+    private void scheduleFetchNewVideoCounts(long delayMs) {
+        mCounterResetHandler.removeCallbacks(mDeferredCounterFetchRunnable);
+        mCounterResetHandler.postDelayed(mDeferredCounterFetchRunnable, delayMs);
+    }
+
     private void fetchNewVideoCounts() {
-        if (getContext() == null) {
+        mCounterResetHandler.removeCallbacks(mDeferredCounterFetchRunnable);
+
+        Context context = getContext();
+
+        if (context == null) {
             return;
         }
-        
+
         boolean isEnabled = getMainUIData().isNewVideoCounterEnabled();
 
         if (!isEnabled) {
             return;
         }
-        
+
         // Stop any currently running background counters so we don't duplicate
         RxHelper.disposeActions(mCounterActions);
 
-        NewVideoCounterData counterData = NewVideoCounterData.instance(getContext());
-
         // Collect pinned channel sections and their channel IDs
-        mPinnedChannelIds.clear();
         mOriginalTitles.clear();
-        mCurrentNewestVideoData.clear();
+
+        long now = System.currentTimeMillis();
+        List<ChannelCounterRequest> requests = new ArrayList<>();
 
         for (BrowseSection section : mSections) {
             boolean isPinned = isPinnedId(section.getId());
             boolean isVideo = section.getData() instanceof Video;
             if (isPinned && isVideo) {
                 Video item = (Video) section.getData();
-                boolean hasChan = item.hasChannel();
-                
+
                 String cleanTitle = section.getTitle();
                 if (cleanTitle != null) {
                     cleanTitle = cleanTitle.replaceFirst("^\\(\\d+\\)\\s+", "");
                 }
-                
-                if (hasChan) {
-                    mPinnedChannelIds.put(section.getId(), item.channelId);
-                    mOriginalTitles.put(section.getId(), cleanTitle);
-                } else if (item.channelId != null && !item.channelId.isEmpty()) {
-                    // Fallback just in case hasChannel() requires something else
-                    mPinnedChannelIds.put(section.getId(), item.channelId);
-                    mOriginalTitles.put(section.getId(), cleanTitle);
+
+                String channelId = item.channelId;
+
+                if (!item.hasChannel() && (channelId == null || channelId.isEmpty())) {
+                    continue;
+                }
+
+                int sectionId = section.getId();
+                mOriginalTitles.put(sectionId, cleanTitle);
+
+                Long lastFetchMs = mLastCounterFetchTimeMs.get(sectionId);
+                if (lastFetchMs != null && now - lastFetchMs < COUNTER_CACHE_TTL_MS) {
+                    Integer cachedCount = mNewVideoCounts.get(sectionId);
+                    if (cachedCount != null) {
+                        queueCounterTitleUpdate(sectionId, cachedCount);
+                    }
+                } else {
+                    requests.add(new ChannelCounterRequest(sectionId, channelId));
                 }
             }
         }
 
-        if (mPinnedChannelIds.isEmpty()) {
+        if (requests.isEmpty()) {
             return;
         }
 
-        // Fetch RSS for each pinned channel sequentially to avoid rate limiting
-        for (Map.Entry<Integer, String> entry : mPinnedChannelIds.entrySet()) {
-            int sectionId = entry.getKey();
-            String channelId = entry.getValue();
+        final Context appContext = context.getApplicationContext();
 
-            Disposable action = getContentService().getRssFeedObserve(channelId)
-                    .subscribeOn(io.reactivex.schedulers.Schedulers.io())
-                    .observeOn(io.reactivex.android.schedulers.AndroidSchedulers.mainThread())
-                    .subscribe(
-                        mediaGroup -> {
-                            if (mediaGroup == null || getView() == null) {
-                                return;
-                            }
+        if (appContext == null) {
+            return;
+        }
 
-                            List<MediaItem> items = mediaGroup.getMediaItems();
-                            if (items == null || items.isEmpty()) {
-                                return;
-                            }
-
-                            String newestFetchedData = items.get(0).getPublishedDate() + "_" + items.get(0).getVideoId();
-                            mCurrentNewestVideoData.put(sectionId, newestFetchedData);
-
-                            String lastKnownData = counterData.getLastKnownVideoData(sectionId);
-
-                            if (lastKnownData == null) {
-                                // First time: store baseline, no counter shown
-                                counterData.setLastKnownVideoData(sectionId, newestFetchedData);
-                            } else {
-                                int underscoreIdx = lastKnownData.indexOf('_');
-                                long lastDate = 0;
-                                String lastId = "";
-                                
-                                if (underscoreIdx > 0) {
-                                    try { lastDate = Long.parseLong(lastKnownData.substring(0, underscoreIdx)); } catch (Exception ignored) {}
-                                    lastId = lastKnownData.substring(underscoreIdx + 1);
-                                } else {
-                                    lastId = lastKnownData; // Fallback for backward compatibility
-                                }
-                                
-                                int newVideoCount = 0;
-                                boolean found = false;
-                                for (int i = 0; i < items.size(); i++) {
-                                    if (lastId.equals(items.get(i).getVideoId())) {
-                                        newVideoCount = i;
-                                        found = true;
-                                        break;
-                                    }
-                                }
-
-                                // If previous newest video is not in the feed at all (e.g., deleted or 16+ new videos),
-                                // fallback to counting videos with a newer timestamp.
-                                if (!found) {
-                                    newVideoCount = 0;
-                                    for (MediaItem item : items) {
-                                        if (item.getPublishedDate() > lastDate) {
-                                            newVideoCount++;
-                                        }
-                                    }
-                                    
-                                    // If timestamp is missing/broken, default to max items
-                                    if (newVideoCount == 0 && lastDate > 0) {
-                                         // It wasn't found, but timestamps are older? Probably a deleted video that was 
-                                         // the only new one. So it should be 0.
-                                    } else if (newVideoCount == 0) {
-                                         newVideoCount = items.size();
-                                    }
-                                }
-
-                                updateSectionTitleWithCounter(sectionId, newVideoCount);
+        // Load cached data and fetch RSS off the main thread. Concurrency is
+        // bounded so pinned channels don't flood the network during startup.
+        Disposable action = Observable
+                .fromCallable(() -> NewVideoCounterData.instance(appContext))
+                .subscribeOn(Schedulers.io())
+                .flatMap(counterData -> Observable.fromIterable(requests)
+                        .flatMap(request -> getContentService().getRssFeedObserve(request.channelId)
+                                .observeOn(Schedulers.io())
+                                .map(mediaGroup -> processCounterFeed(counterData, request, mediaGroup))
+                                .onErrorReturn(error -> {
+                                    Log.e(TAG, "onError fetching RSS for counter " + request.channelId, error);
+                                    return CounterFetchResult.noUpdate(request.sectionId);
+                                }),
+                                COUNTER_FETCH_CONCURRENCY))
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(
+                        result -> {
+                            if (result.updateTitle) {
+                                queueCounterTitleUpdate(result.sectionId, result.newVideoCount);
                             }
                         },
-                        error -> Log.e(TAG, "onError fetching RSS for counter " + channelId, error)
+                        error -> Log.e(TAG, "fetchNewVideoCounts error: %s", error.getMessage())
                 );
 
-            mCounterActions.add(action);
+        mCounterActions.add(action);
+    }
+
+    private CounterFetchResult processCounterFeed(NewVideoCounterData counterData, ChannelCounterRequest request, MediaGroup mediaGroup) {
+        if (mediaGroup == null) {
+            return CounterFetchResult.noUpdate(request.sectionId);
+        }
+
+        List<MediaItem> items = mediaGroup.getMediaItems();
+        if (items == null || items.isEmpty()) {
+            return CounterFetchResult.noUpdate(request.sectionId);
+        }
+
+        int sectionId = request.sectionId;
+        String newestFetchedData = items.get(0).getPublishedDate() + "_" + items.get(0).getVideoId();
+        mCurrentNewestVideoData.put(sectionId, newestFetchedData);
+        mLastCounterFetchTimeMs.put(sectionId, System.currentTimeMillis());
+
+        String lastKnownData = counterData.getLastKnownVideoData(sectionId);
+
+        if (lastKnownData == null) {
+            // First time: store baseline, no counter shown
+            counterData.setLastKnownVideoData(sectionId, newestFetchedData);
+            mNewVideoCounts.put(sectionId, 0);
+            return CounterFetchResult.noUpdate(sectionId);
+        }
+
+        int underscoreIdx = lastKnownData.indexOf('_');
+        long lastDate = 0;
+        String lastId = "";
+
+        if (underscoreIdx > 0) {
+            try { lastDate = Long.parseLong(lastKnownData.substring(0, underscoreIdx)); } catch (Exception ignored) {}
+            lastId = lastKnownData.substring(underscoreIdx + 1);
+        } else {
+            lastId = lastKnownData; // Fallback for backward compatibility
+        }
+
+        int newVideoCount = 0;
+        boolean found = false;
+        for (int i = 0; i < items.size(); i++) {
+            if (lastId.equals(items.get(i).getVideoId())) {
+                newVideoCount = i;
+                found = true;
+                break;
+            }
+        }
+
+        // If previous newest video is not in the feed at all (e.g., deleted or 16+ new videos),
+        // fallback to counting videos with a newer timestamp.
+        if (!found) {
+            newVideoCount = 0;
+            for (MediaItem item : items) {
+                if (item.getPublishedDate() > lastDate) {
+                    newVideoCount++;
+                }
+            }
+
+            // If timestamp is missing/broken, default to max items
+            if (newVideoCount == 0 && lastDate > 0) {
+                // It wasn't found, but timestamps are older? Probably a deleted video that was
+                // the only new one. So it should be 0.
+            } else if (newVideoCount == 0) {
+                newVideoCount = items.size();
+            }
+        }
+
+        mNewVideoCounts.put(sectionId, newVideoCount);
+        return new CounterFetchResult(sectionId, newVideoCount, true);
+    }
+
+    private void queueCounterTitleUpdate(int sectionId, int newCount) {
+        mPendingCounterTitles.put(sectionId, newCount);
+        mCounterResetHandler.removeCallbacks(mApplyCounterTitlesRunnable);
+        mCounterResetHandler.postDelayed(mApplyCounterTitlesRunnable, COUNTER_TITLE_UPDATE_DEBOUNCE_MS);
+    }
+
+    private void applyPendingCounterTitles() {
+        if (mPendingCounterTitles.isEmpty()) {
+            return;
+        }
+
+        List<Map.Entry<Integer, Integer>> updates = new ArrayList<>(mPendingCounterTitles.entrySet());
+        mPendingCounterTitles.clear();
+
+        for (Map.Entry<Integer, Integer> update : updates) {
+            updateSectionTitleWithCounter(update.getKey(), update.getValue());
         }
     }
 
@@ -1538,27 +1631,57 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
             originalTitle = section.getTitle();
         }
 
-        if (newCount > 0) {
-            section.setTitle("(" + newCount + ") " + originalTitle);
-        } else {
-            section.setTitle(originalTitle);
+        String newTitle = newCount > 0 ? "(" + newCount + ") " + originalTitle : originalTitle;
+
+        if (TextUtils.equals(section.getTitle(), newTitle)) {
+            return;
         }
 
+        section.setTitle(newTitle);
         getView().updateSectionTitle(section);
     }
 
     private void resetNewVideoCounter(int sectionId) {
-        if (getContext() == null) {
+        Context context = getContext();
+
+        if (context == null) {
             return;
         }
 
-        NewVideoCounterData counterData = NewVideoCounterData.instance(getContext());
         String currentNewestData = mCurrentNewestVideoData.get(sectionId);
+        final Context appContext = context.getApplicationContext();
 
-        if (currentNewestData != null) {
-            counterData.setLastKnownVideoData(sectionId, currentNewestData);
+        if (currentNewestData != null && appContext != null) {
+            RxHelper.runAsync(() -> NewVideoCounterData.instance(appContext).setLastKnownVideoData(sectionId, currentNewestData));
         }
 
-        updateSectionTitleWithCounter(sectionId, 0);
+        mNewVideoCounts.put(sectionId, 0);
+        queueCounterTitleUpdate(sectionId, 0);
+    }
+
+    private static class ChannelCounterRequest {
+        final int sectionId;
+        final String channelId;
+
+        ChannelCounterRequest(int sectionId, String channelId) {
+            this.sectionId = sectionId;
+            this.channelId = channelId;
+        }
+    }
+
+    private static class CounterFetchResult {
+        final int sectionId;
+        final int newVideoCount;
+        final boolean updateTitle;
+
+        private CounterFetchResult(int sectionId, int newVideoCount, boolean updateTitle) {
+            this.sectionId = sectionId;
+            this.newVideoCount = newVideoCount;
+            this.updateTitle = updateTitle;
+        }
+
+        static CounterFetchResult noUpdate(int sectionId) {
+            return new CounterFetchResult(sectionId, 0, false);
+        }
     }
 }
