@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       HAS_SIGNING_KEY: ${{ secrets.SIGNING_KEY != '' }}
       HAS_VT_KEY: ${{ secrets.VIRUS_TOTAL_API_KEY != '' }}
@@ -34,12 +36,15 @@ jobs:
 
       - name: Configure Build Signing
         if: ${{ env.HAS_SIGNING_KEY == 'true' }}
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "storePassword=${{ secrets.KEY_STORE_PASSWORD }}" > keystore.properties
-          echo "keyAlias=${{ secrets.ALIAS }}" >> keystore.properties
-          echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> keystore.properties
-          echo "storeFile=${{ github.workspace }}/key.jks" >> keystore.properties
-          echo "${{ secrets.SIGNING_KEY }}" | base64 --decode > ${{ github.workspace }}/key.jks
+          printf 'storePassword=%s\nkeyAlias=%s\nkeyPassword=%s\nstoreFile=%s\n' \
+            "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" "${{ github.workspace }}/key.jks" > keystore.properties
+          printf '%s' "$SIGNING_KEY" | base64 --decode > "${{ github.workspace }}/key.jks"
     
       - name: Grant Gradle permissions
         run: chmod +x gradlew
@@ -57,6 +62,15 @@ jobs:
 
       - name: Build with Gradle
         run: ./gradlew clean assembleStbetaRelease
+
+      - name: Verify APK Signing
+        if: ${{ env.HAS_SIGNING_KEY == 'true' }}
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          for apk in ./smarttubetv/build/outputs/apk/stbeta/release/*.apk; do
+            "$APKSIGNER" verify "$apk"
+            echo "Verified signature: $(basename "$apk")"
+          done
 
       - name: VirusTotal Scan
         if: ${{ env.HAS_VT_KEY == 'true' }}
@@ -116,3 +130,13 @@ jobs:
           name: SmartTube_${{ steps.get_version.outputs.VERSION_NAME }}_x86
           path: ./smarttubetv/build/outputs/apk/stbeta/release/*_x86.apk
           if-no-files-found: error
+
+      - name: Replace Release Assets (v1.0.0)
+        if: ${{ env.HAS_SIGNING_KEY == 'true' && github.ref == 'refs/heads/custom' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view v1.0.0 --json assets --jq '.assets[].name' | while IFS= read -r asset; do
+            [ -n "$asset" ] && gh release delete-asset v1.0.0 "$asset" --yes
+          done
+          gh release upload v1.0.0 ./smarttubetv/build/outputs/apk/stbeta/release/*.apk --clobber
