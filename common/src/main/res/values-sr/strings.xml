@@ -710,6 +710,7 @@
     <string name="dont_resize_video_to_fit_dialog">Не мењај величину видеа да би се уклопио у дијалог</string>
     <string name="typing_corrections">Онемогући аутоматско исправљање приликом куцања текста</string>
     <string name="suggestions_horizontally_scrolled">Хоризонтално померани предлози</string>
+<<<<<<< HEAD
     <string name="default_option">Подразумевано</string>
     <string name="player_toggle_speed">Укључи/искључи брзину</string>
     <string name="player_unexpected_error">Неочекивана грешка при репродукцији</string>
@@ -765,4 +766,7 @@
         <item quantity="few">%s секунде</item>
         <item quantity="other">%s секунди</item>
     </plurals>
+=======
+    <string name="new_video_counter">Прикажи бројач нових видео снимака на закаченим каналима</string>
+>>>>>>> d2009bc6b (feat: new videos counter for pinned channels)
 </resources>

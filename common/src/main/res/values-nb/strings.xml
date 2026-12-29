@@ -706,6 +706,7 @@
     <string name="card_preview">Forhåndsvisning av kort</string>
     <string name="card_unlocalized_titles">Ikke-lokaliserte videotitler</string>
     <string name="dont_resize_video_to_fit_dialog">Ikke endre størrelsen på videoen for å passe i dialogboksen</string>
+<<<<<<< HEAD
     <string name="default_option">Standard</string>
     <string name="player_toggle_speed">Slå hastighet av/på</string>
     <string name="player_unexpected_error">Uventet avspillingsfeil</string>
@@ -763,4 +764,7 @@
         <item quantity="one">%s sekund</item>
         <item quantity="other">%s sekunder</item>
     </plurals>
+=======
+    <string name="new_video_counter">Vis teller for nye videoer på festede kanaler</string>
+>>>>>>> d2009bc6b (feat: new videos counter for pinned channels)
 </resources>

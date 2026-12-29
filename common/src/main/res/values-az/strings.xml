@@ -735,6 +735,7 @@
     <string name="channel_unblocked">Kanalın bloku açıldı</string>
     <string name="header_blocked_channels">Bloklanmış kanallar</string>
     <string name="msg_no_blocked_channels">Bloklanmış kanal yoxdur</string>
+<<<<<<< HEAD
     <string name="player_time_stretching">Audio vaxt uzadılması</string>
     <string name="player_time_stretching_desc">Sürəti dəyişdirərkən səsi təbii saxlayır. Bəzi cihazlarda performansı əhəmiyyətli dərəcədə azalda bilər.</string>
     <string name="queue_respects_playback_mode">Növbə oynatma rejiminə riayət edir</string>
@@ -763,4 +764,9 @@
         <item quantity="one">%s saniyə</item>
         <item quantity="other">%s saniyə</item>
     </plurals>
+=======
+    <string name="player_time_stretching">Audio vaxtını uzatmaq</string>
+    <string name="player_time_stretching_desc">Sürəti dəyişdirərkən səsi təbii saxlayır. Bəzi cihazlarda məhsuldarlığı əhəmiyyətli dərəcədə azalda bilər.</string>
+    <string name="new_video_counter">Saxlanmış kanallarda yeni video sayğacını göstər</string>
+>>>>>>> d2009bc6b (feat: new videos counter for pinned channels)
 </resources>

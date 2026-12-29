@@ -727,6 +727,7 @@
     <string name="channel_unblocked">Canal desbloqueado</string>
     <string name="header_blocked_channels">Canais bloqueados</string>
     <string name="msg_no_blocked_channels">Nenhum canal bloqueado</string>
+<<<<<<< HEAD
     <string name="default_option">Predefinição</string>
     <string name="player_unexpected_error">Erro de reprodução inesperado</string>
     <string name="remove_from_search_history">Remover do histórico de pesquisa</string>
@@ -763,4 +764,7 @@
         <item quantity="one">%s segundo</item>
         <item quantity="other">%s segundos</item>
     </plurals>
+=======
+    <string name="new_video_counter">Mostrar contador de novos vídeos nos canais afixados</string>
+>>>>>>> d2009bc6b (feat: new videos counter for pinned channels)
 </resources>
