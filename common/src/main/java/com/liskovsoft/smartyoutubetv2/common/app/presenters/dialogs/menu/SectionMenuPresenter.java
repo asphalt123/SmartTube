@@ -97,7 +97,6 @@ public class SectionMenuPresenter extends BaseMenuPresenter {
         appendUnpinVideoFromSidebarButton();
         appendUnpinSectionFromSidebarButton();
         appendMarkAllChannelsWatchedButton();
-        appendAccountSelectionButton();
         appendMoveSectionButton();
         appendRenameSectionButton();
         appendCreatePlaylistButton();
@@ -127,7 +126,6 @@ public class SectionMenuPresenter extends BaseMenuPresenter {
         appendRefreshButton();
         appendUnpinVideoFromSidebarButton();
         appendUnpinSectionFromSidebarButton();
-        appendAccountSelectionButton();
         appendMoveSectionButton();
         appendRenameSectionButton();
         appendClearHistoryButton();

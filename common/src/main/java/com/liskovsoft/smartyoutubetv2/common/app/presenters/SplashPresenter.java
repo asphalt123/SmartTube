@@ -4,7 +4,6 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 
-import com.liskovsoft.mediaserviceinterfaces.oauth.Account;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
@@ -16,16 +15,13 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.Playlist;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
-import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.AccountSelectionPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.BootDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.BrowseView;
 import com.liskovsoft.smartyoutubetv2.common.app.views.SplashView;
 import com.liskovsoft.smartyoutubetv2.common.app.views.ViewManager;
-import com.liskovsoft.smartyoutubetv2.common.misc.GDriveBackupWorker;
 import com.liskovsoft.smartyoutubetv2.common.misc.LocalDriveBackupWorker;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.StreamReminderService;
-import com.liskovsoft.smartyoutubetv2.common.prefs.AccountsData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.proxy.ProxyManager;
 import com.liskovsoft.smartyoutubetv2.common.utils.IntentExtractor;
@@ -113,30 +109,12 @@ public class SplashPresenter extends BasePresenter<SplashView> {
         Utils.updateRemoteControlService(getContext());
 
         checkMasterPassword(() -> applyNewIntent(getView().getNewIntent()));
-
-        showAccountSelectionIfNeeded(); // should be placed after Intent chain
-        checkAccountPassword();
     }
 
     private void runAppInitTasks() {
         enableHistoryIfNeeded();
         Utils.updateChannels(getContext());
-        GDriveBackupWorker.schedule(getContext());
         LocalDriveBackupWorker.schedule(getContext());
-    }
-
-    private void showAccountSelectionIfNeeded() {
-        AccountSelectionPresenter.instance(getContext()).show();
-    }
-
-    private void checkAccountPassword() {
-        AccountsData data = AccountsData.instance(getContext());
-        // Block even if the password was accepted before
-        if (data.getAccountPassword() != null) {
-            data.setPasswordAccepted(false);
-            PlaybackPresenter.instance(getContext()).forceFinish();
-            BrowsePresenter.instance(getContext()).updateSections();
-        }
     }
 
     private void checkForUpdates() {
@@ -194,22 +172,6 @@ public class SplashPresenter extends BasePresenter<SplashView> {
     }
 
     private void initIntentChain() {
-        mIntentChain.add(intent -> {
-            String accountName = IntentExtractor.extractAccountName(intent);
-
-            if (accountName != null) {
-                List<Account> accounts = getSignInService().getAccounts();
-                for (Account account : accounts) {
-                    if (Helpers.equals(account.getName(), accountName)) {
-                        AccountSelectionPresenter.instance(getContext()).selectAccount(account);
-                        break;
-                    }
-                }
-            }
-
-            return false;
-        });
-
         mIntentChain.add(intent -> {
             String searchText = IntentExtractor.extractSearchText(intent);
 

@@ -6,7 +6,7 @@ import android.os.Build.VERSION;
 import android.view.Window;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.smartyoutubetv2.common.autoframerate.internal.DisplayHolder.Mode;
-import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
+import com.liskovsoft.smartyoutubetv2.common.prefs.AppPreferences;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -476,7 +476,7 @@ public class DisplaySyncHelper implements UhdHelperListener {
                 case STATE_ORIGINAL:
                     mOriginalMode = mode;
 
-                    AppPrefs.instance(mContext).setBootResolution(UhdHelper.toResolution(mode));
+                    AppPreferences.instance(mContext).setBootResolution(UhdHelper.toResolution(mode));
                     break;
             }
         }
@@ -548,7 +548,7 @@ public class DisplaySyncHelper implements UhdHelperListener {
 
         if (mNewMode != null) {
             mOriginalMode = mNewMode;
-            AppPrefs.instance(mContext).setBootResolution(UhdHelper.toResolution(mOriginalMode));
+            AppPreferences.instance(mContext).setBootResolution(UhdHelper.toResolution(mOriginalMode));
         }
     }
 

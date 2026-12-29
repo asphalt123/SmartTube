@@ -3,7 +3,7 @@ package com.liskovsoft.smartyoutubetv2.common.prefs.common;
 import android.content.Context;
 
 import com.liskovsoft.sharedutils.helpers.Helpers;
-import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
+import com.liskovsoft.smartyoutubetv2.common.prefs.AppPreferences;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 
 import java.util.ArrayList;
@@ -11,7 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 
 public abstract class DataSaverBase extends DataChangeBase {
-    private final AppPrefs mAppPrefs;
+    private final AppPreferences mAppPreferences;
     private final boolean mPersistImmediately;
     private final String mDataKey;
     private final List<Object> mValues;
@@ -26,7 +26,7 @@ public abstract class DataSaverBase extends DataChangeBase {
     }
 
     public DataSaverBase(Context context, boolean persistImmediately) {
-        mAppPrefs = AppPrefs.instance(context);
+        mAppPreferences = AppPreferences.instance(context);
         mPersistImmediately = persistImmediately;
         mDataKey = this.getClass().getSimpleName();
         mValues = new ArrayList<>();
@@ -89,7 +89,7 @@ public abstract class DataSaverBase extends DataChangeBase {
     }
 
     private void restoreState() {
-        String data = mAppPrefs.getData(mDataKey);
+        String data = mAppPreferences.getData(mDataKey);
 
         String[] split = Helpers.splitData(data);
 
@@ -113,7 +113,7 @@ public abstract class DataSaverBase extends DataChangeBase {
     }
 
     private void persistStateInt() {
-        mAppPrefs.setData(mDataKey, Helpers.mergeData(
+        mAppPreferences.setData(mDataKey, Helpers.mergeData(
                 mValues.toArray()
         ));
     }

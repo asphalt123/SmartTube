@@ -26,7 +26,7 @@ public class SponsorBlockData {
     private static final String SPONSOR_BLOCK_DATA = "content_block_data";
     @SuppressLint("StaticFieldLeak")
     private static SponsorBlockData sInstance;
-    private final AppPrefs mAppPrefs;
+    private final AppPreferences mAppPreferences;
     private boolean mIsSponsorBlockEnabled;
     private final Set<String> mColorCategories = new LinkedHashSet<>();
     private final Set<SegmentAction> mActions = new LinkedHashSet<>();
@@ -39,7 +39,7 @@ public class SponsorBlockData {
     private Set<String> mAllCategories;
 
     private SponsorBlockData(Context context) {
-        mAppPrefs = AppPrefs.instance(context);
+        mAppPreferences = AppPreferences.instance(context);
         initLocalizedMapping();
         initColorMapping();
         initAllCategories();
@@ -235,15 +235,15 @@ public class SponsorBlockData {
     }
 
     public boolean isAltServerEnabled() {
-        return GlobalPreferences.instance(mAppPrefs.getContext()).isContentBlockAltServerEnabled();
+        return GlobalPreferences.instance(mAppPreferences.getContext()).isContentBlockAltServerEnabled();
     }
 
     public void enableAltServer(boolean enabled) {
-        GlobalPreferences.instance(mAppPrefs.getContext()).setContentBlockAltServerEnabled(enabled);
+        GlobalPreferences.instance(mAppPreferences.getContext()).setContentBlockAltServerEnabled(enabled);
     }
 
     private void restoreState() {
-        String data = mAppPrefs.getData(SPONSOR_BLOCK_DATA);
+        String data = mAppPreferences.getData(SPONSOR_BLOCK_DATA);
 
         String[] split = Helpers.splitData(data);
 
@@ -309,7 +309,7 @@ public class SponsorBlockData {
         String actions = Helpers.mergeArray(mActions.toArray());
         String excludedChannels = Helpers.mergeArray(mExcludedChannels.toArray());
 
-        mAppPrefs.setData(SPONSOR_BLOCK_DATA, Helpers.mergeData(
+        mAppPreferences.setData(SPONSOR_BLOCK_DATA, Helpers.mergeData(
                 mIsSponsorBlockEnabled, null, null, null,
                 null, null, actions, colorCategories, mIsDontSkipSegmentAgainEnabled,
                 excludedChannels, mIsPaidContentNotificationEnabled, mIgnoredDurationMs

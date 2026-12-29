@@ -5,14 +5,13 @@ import android.content.Context;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
-import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.ProfileChangeListener;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-public class GeneralData implements ProfileChangeListener {
+public class GeneralData {
     public static final int SCREENSAVER_TIMEOUT_NEVER = 0;
     private static final String GENERAL_DATA = "general_data";
     public static final int EXIT_NONE = 0;
@@ -34,7 +33,7 @@ public class GeneralData implements ProfileChangeListener {
     public static final int ACTION_FAST_FORWARD_REWIND = 6;
     public static final int ACTION_SEARCH = 7;
     private static GeneralData sInstance;
-    private final AppPrefs mPrefs;
+    private final AppPreferences mPrefs;
     private String mBackupZipName;
     private int mAppExitShortcut;
     private int mPlayerExitShortcut;
@@ -89,8 +88,7 @@ public class GeneralData implements ProfileChangeListener {
     private final Runnable mPersistStateInt = this::persistStateInt;
 
     private GeneralData(Context context) {
-        mPrefs = AppPrefs.instance(context);
-        mPrefs.addListener(this);
+        mPrefs = AppPreferences.instance(context);
         restoreState();
     }
 
@@ -576,7 +574,7 @@ public class GeneralData implements ProfileChangeListener {
      * Happened inside cleanupPinnedItems()
      */
     private synchronized void restoreState() {
-        String data = mPrefs.getProfileData(GENERAL_DATA);
+        String data = mPrefs.getData(GENERAL_DATA);
 
         String[] split = Helpers.splitData(data);
 
@@ -668,7 +666,7 @@ public class GeneralData implements ProfileChangeListener {
 
     private void persistStateInt() {
         // Zero index is skipped. Selected sections were there.
-        mPrefs.setProfileData(GENERAL_DATA, Helpers.mergeData(mBackupZipName, null, null, mAppExitShortcut, mIsReturnToLauncherEnabled,
+        mPrefs.setData(GENERAL_DATA, Helpers.mergeData(mBackupZipName, null, null, mAppExitShortcut, mIsReturnToLauncherEnabled,
                 mBackgroundShortcut, mOldPinnedItems, mIsHideShortsFromSubscriptionsEnabled,
                 mFastForwardRewindAction, null, mIsProxyEnabled, mIsBridgeCheckEnabled, mIsOkButtonLongPressDisabled, mLastPlaylistId,
                 null, mIsHideUpcomingEnabled, mPageUpDownAction, null, mChannelUpDownAction, null, null, null, null, null,
@@ -682,11 +680,5 @@ public class GeneralData implements ProfileChangeListener {
                 mIsRememberPinnedPositionEnabled, mSelectedItems, mIsFirstUseTooltipEnabled, mIsDeviceSpecificBackupEnabled, null,
                 null, mSearchExitShortcut, mGDriveBackupFreqDays, mLocalDriveBackupFreqDays, null,
                 mIsRemapSToSpeedToggleEnabled));
-    }
-
-    @Override
-    public void onProfileChanged() {
-        Utils.removeCallbacks(mPersistStateInt);
-        restoreState();
     }
 }

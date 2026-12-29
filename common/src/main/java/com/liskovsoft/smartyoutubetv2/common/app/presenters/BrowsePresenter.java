@@ -9,7 +9,6 @@ import android.util.Pair;
 
 import androidx.annotation.Nullable;
 
-import com.liskovsoft.mediaserviceinterfaces.oauth.Account;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
 import com.liskovsoft.sharedutils.helpers.Helpers;
@@ -23,10 +22,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.SettingsGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.SettingsItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
-import com.liskovsoft.smartyoutubetv2.common.app.models.errors.CategoryEmptyError;
 import com.liskovsoft.smartyoutubetv2.common.app.models.errors.ErrorFragmentData;
-import com.liskovsoft.smartyoutubetv2.common.app.models.errors.PasswordError;
-import com.liskovsoft.smartyoutubetv2.common.app.models.errors.SignInError;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService.State;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
@@ -42,8 +38,6 @@ import com.liskovsoft.smartyoutubetv2.common.app.views.BrowseView;
 import com.liskovsoft.smartyoutubetv2.common.misc.AppDataSourceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.BrowseProcessorManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
-import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager.AccountChangeListener;
-import com.liskovsoft.smartyoutubetv2.common.prefs.AccountsData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.NewVideoCounterData;
@@ -62,7 +56,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import io.reactivex.Observable;
 import io.reactivex.disposables.Disposable;
 
-public class BrowsePresenter extends BasePresenter<BrowseView> implements SectionPresenter, VideoGroupPresenter, AccountChangeListener {
+public class BrowsePresenter extends BasePresenter<BrowseView> implements SectionPresenter, VideoGroupPresenter {
     private static final String TAG = BrowsePresenter.class.getSimpleName();
     @SuppressLint("StaticFieldLeak")
     private static BrowsePresenter sInstance;
@@ -102,7 +96,6 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         mSettingsGridMapping = new HashMap<>();
         mLocalGridMappings = new HashMap<>();
         mSectionsMapping = new HashMap<>();
-        MediaServiceManager.instance().addAccountListener(this);
 
         mBrowseProcessor = new BrowseProcessorManager(getContext(), this::syncItem);
         mActions = new ArrayList<>();
@@ -334,7 +327,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         int bootSectionId = getSidebarService().getBootSectionId();
 
         // Empty Home on first run fix. Switch to something non-empty.
-        if (!getSignInService().isSigned() && VideoStateService.instance(getContext()).isEmpty()) {
+        if (VideoStateService.instance(getContext()).isEmpty()) {
             bootSectionId = MediaGroup.TYPE_MUSIC;
         }
 
@@ -367,7 +360,6 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
     private void initPinnedData() {
         initPinnedSections();
         initPinnedCallbacks();
-        initPasswordSection();
     }
 
     private void sortSections() {
@@ -935,26 +927,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
     }
 
     private void authCheck(boolean check, Runnable callback) {
-        if (!check) {
-            callback.run();
-            return;
-        }
-
-        getView().showProgressBar(true);
-
-        if (getSignInService().isSigned()) {
-            callback.run();
-        } else if (getView() != null) {
-            if (isHistorySection() && !VideoStateService.instance(getContext()).isEmpty()) {
-                getView().showProgressBar(false);
-                VideoGroup videoGroup = VideoGroup.from(getCurrentSection());
-                appendLocalHistory(videoGroup);
-                getView().updateSection(videoGroup);
-            } else {
-                getView().showProgressBar(false);
-                getView().showError(new SignInError(getContext()));
-            }
-        }
+        callback.run();
     }
 
     /**
@@ -1190,32 +1163,8 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         return mCurrentSection != null && mCurrentSection.getType() != BrowseSection.TYPE_ROW;
     }
 
-    @Override
-    public void onAccountChanged(Account account) {
-        Log.d(TAG, "On account changed");
-
-        if (getView() == null) {
-            return;
-        }
-
-        initSectionMappings();
-        updateChannelSorting();
-        updatePlaylistsStyle();
-        updateSections();
-    }
-
     public Video getCurrentVideo() {
         return mCurrentVideo;
-    }
-
-    private void initPasswordSection() {
-        AccountsData accountsData = AccountsData.instance(getContext());
-        if (accountsData.getAccountPassword() == null || accountsData.isPasswordAccepted()) {
-            return;
-        }
-
-        mSections.clear();
-        appendToSections(getContext().getString(R.string.header_notifications), R.drawable.icon_notification, new PasswordError(getContext()));
     }
 
     private void createPinnedMapping(Video item) {
@@ -1245,11 +1194,39 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         if (getView().isEmpty() || error != null) {
             ErrorFragmentData errorFragmentData;
             if (error != null && !Helpers.containsAny(error.getMessage(), RxHelper.NULL_RESULT)) {
-                errorFragmentData = new CategoryEmptyError(getContext(), error);
-            } else if (getSignInService().isSigned()) {
-                errorFragmentData = new CategoryEmptyError(getContext(), null);
+                final Throwable loadError = error;
+                errorFragmentData = new ErrorFragmentData() {
+                    @Override
+                    public void onAction() {
+                    }
+
+                    @Override
+                    public String getMessage() {
+                        String className = loadError.getClass().getSimpleName();
+                        return String.format("%s: %s", className, Utils.getStackTraceAsString(loadError));
+                    }
+
+                    @Override
+                    public String getActionText() {
+                        return null;
+                    }
+                };
             } else {
-                errorFragmentData = new SignInError(getContext());
+                errorFragmentData = new ErrorFragmentData() {
+                    @Override
+                    public void onAction() {
+                    }
+
+                    @Override
+                    public String getMessage() {
+                        return getContext().getString(R.string.msg_cant_load_content);
+                    }
+
+                    @Override
+                    public String getActionText() {
+                        return null;
+                    }
+                };
             }
 
             getView().showError(errorFragmentData);

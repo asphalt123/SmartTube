@@ -38,7 +38,7 @@ import com.liskovsoft.smartyoutubetv2.common.autoframerate.internal.UhdHelper;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.controller.ExoPlayerController;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.versions.ExoUtils;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
-import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
+import com.liskovsoft.smartyoutubetv2.common.prefs.AppPreferences;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerTweaksData;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
@@ -341,7 +341,7 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
         Mode currentMode = mUhdHelper.getCurrentMode();
         Mode[] supportedModes = mUhdHelper.getSupportedModes();
 
-        String bootResolution = AppPrefs.instance(mContext).getBootResolution();
+        String bootResolution = AppPreferences.instance(mContext).getBootResolution();
         String currentResolution = UhdHelper.toResolution(currentMode);
 
         mDisplayModeId.add(new Pair<>("UI resolution", currentResolution != null ? currentResolution : NOT_AVAILABLE));

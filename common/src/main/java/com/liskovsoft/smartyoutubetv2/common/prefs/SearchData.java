@@ -11,7 +11,7 @@ public class SearchData {
     private static final String SEARCH_DATA = "search_data";
     @SuppressLint("StaticFieldLeak")
     private static SearchData sInstance;
-    private final AppPrefs mAppPrefs;
+    private final AppPreferences mAppPreferences;
     private boolean mIsInstantVoiceSearchEnabled;
     private int mSearchOptions;
     private boolean mIsFocusOnResultsEnabled;
@@ -26,7 +26,7 @@ public class SearchData {
     private boolean mIsTypingCorrectionDisabled;
 
     private SearchData(Context context) {
-        mAppPrefs = AppPrefs.instance(context);
+        mAppPreferences = AppPreferences.instance(context);
         restoreData();
     }
 
@@ -146,7 +146,7 @@ public class SearchData {
     }
 
     private void restoreData() {
-        String data = mAppPrefs.getData(SEARCH_DATA);
+        String data = mAppPreferences.getData(SEARCH_DATA);
 
         String[] split = Helpers.splitData(data);
 
@@ -168,7 +168,7 @@ public class SearchData {
     }
 
     private void persistData() {
-        mAppPrefs.setData(SEARCH_DATA,
+        mAppPreferences.setData(SEARCH_DATA,
                 Helpers.mergeData(mIsInstantVoiceSearchEnabled, mSearchOptions, mIsFocusOnResultsEnabled,
                         mIsKeyboardAutoShowEnabled, mIsTempBackgroundModeEnabled, null, mSpeechRecognizerType,
                         mIsTrendingSearchesEnabled, mIsSearchHistoryDisabled, mIsPopularSearchesDisabled,

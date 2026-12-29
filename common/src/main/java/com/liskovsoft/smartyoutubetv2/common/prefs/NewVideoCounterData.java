@@ -4,22 +4,20 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 
 import com.liskovsoft.sharedutils.helpers.Helpers;
-import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.ProfileChangeListener;
 
 import java.util.HashMap;
 import java.util.Map;
 
-public class NewVideoCounterData implements ProfileChangeListener {
+public class NewVideoCounterData {
     private static final String NEW_VIDEO_COUNTER_DATA = "new_video_counter_data";
     @SuppressLint("StaticFieldLeak")
     private static NewVideoCounterData sInstance;
-    private final AppPrefs mPrefs;
+    private final AppPreferences mPrefs;
     // Map: sectionId -> last known video data (timestamp_videoId)
     private Map<Integer, String> mLastKnownVideoData = new HashMap<>();
 
     private NewVideoCounterData(Context context) {
-        mPrefs = AppPrefs.instance(context);
-        mPrefs.addListener(this);
+        mPrefs = AppPreferences.instance(context);
         restoreState();
     }
 
@@ -48,17 +46,12 @@ public class NewVideoCounterData implements ProfileChangeListener {
     }
 
     private void restoreState() {
-        String data = mPrefs.getProfileData(NEW_VIDEO_COUNTER_DATA);
+        String data = mPrefs.getData(NEW_VIDEO_COUNTER_DATA);
 
         mLastKnownVideoData = Helpers.parseMap(data, Helpers::parseInt, val -> val);
     }
 
     private void persistState() {
-        mPrefs.setProfileData(NEW_VIDEO_COUNTER_DATA, Helpers.mergeMap(mLastKnownVideoData));
-    }
-
-    @Override
-    public void onProfileChanged() {
-        restoreState();
+        mPrefs.setData(NEW_VIDEO_COUNTER_DATA, Helpers.mergeMap(mLastKnownVideoData));
     }
 }

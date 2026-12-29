@@ -16,7 +16,6 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.BrowsePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
-import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.AccountSelectionPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.AppUpdatePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.menu.VideoMenuPresenter.VideoMenuCallback;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
@@ -34,7 +33,6 @@ public abstract class BaseMenuPresenter extends BasePresenter<Void> {
     private boolean mIsPinToSidebarEnabled;
     private boolean mIsSaveRemovePlaylistEnabled;
     private boolean mIsCreatePlaylistEnabled;
-    private boolean mIsAccountSelectionEnabled;
     private boolean mIsAddToNewPlaylistEnabled;
     private boolean mIsToggleHistoryEnabled;
     private boolean mIsClearHistoryEnabled;
@@ -171,18 +169,6 @@ public abstract class BaseMenuPresenter extends BasePresenter<Void> {
                             BrowsePresenter.instance(getContext()).enableSection(section.getId(), false);
                             closeDialog();
                         }));
-    }
-
-    protected void appendAccountSelectionButton() {
-        if (!mIsAccountSelectionEnabled) {
-            return;
-        }
-
-        getDialogPresenter().appendSingleButton(
-                UiOptionItem.from(
-                        getContext().getString(R.string.dialog_account_list),
-                        optionItem -> AccountSelectionPresenter.instance(getContext()).show(true)
-                ));
     }
 
     protected void appendSaveRemovePlaylistButton() {
@@ -536,7 +522,6 @@ public abstract class BaseMenuPresenter extends BasePresenter<Void> {
         mIsSaveRemovePlaylistEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_SAVE_REMOVE_PLAYLIST);
         mIsCreatePlaylistEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_CREATE_PLAYLIST);
         mIsRenamePlaylistEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_RENAME_PLAYLIST);
-        mIsAccountSelectionEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_SELECT_ACCOUNT);
         mIsAddToNewPlaylistEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_ADD_TO_NEW_PLAYLIST);
         mIsToggleHistoryEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_TOGGLE_HISTORY);
         mIsClearHistoryEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_CLEAR_HISTORY);

@@ -9,7 +9,7 @@ import android.os.Parcelable;
 import android.util.ArrayMap;
 import androidx.annotation.RequiresApi;
 import com.liskovsoft.sharedutils.mylogger.Log;
-import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
+import com.liskovsoft.smartyoutubetv2.common.prefs.AppPreferences;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -38,13 +38,13 @@ import com.liskovsoft.smartyoutubetv2.common.BuildConfig;
 public class ProxyManager {
     public static final String TAG = ProxyManager.class.getSimpleName();
     private final Context mContext;
-    private final AppPrefs mPrefs;
+    private final AppPreferences mPrefs;
     private Proxy mProxy;
     private boolean mEnabled;
 
     public ProxyManager(Context context) {
         mContext = context.getApplicationContext();
-        mPrefs = AppPrefs.instance(mContext);
+        mPrefs = AppPreferences.instance(mContext);
         loadProxyInfoFromPrefs();
     }
 

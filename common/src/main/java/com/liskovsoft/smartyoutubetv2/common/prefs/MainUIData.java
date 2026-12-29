@@ -8,7 +8,6 @@ import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.menu.providers.ContextMenuManager;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.menu.providers.ContextMenuProvider;
-import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.ProfileChangeListener;
 import com.liskovsoft.smartyoutubetv2.common.prefs.common.DataChangeBase;
 import com.liskovsoft.smartyoutubetv2.common.utils.ClickbaitRemover;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
@@ -17,7 +16,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public class MainUIData extends DataChangeBase implements ProfileChangeListener {
+public class MainUIData extends DataChangeBase {
     private static final String MAIN_UI_DATA = "main_ui_data2";
     public static final int CARD_PREVIEW_DISABLED = 0;
     public static final int CARD_PREVIEW_MUTED = 1;
@@ -33,7 +32,6 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
     public static final long MENU_ITEM_ADD_TO_QUEUE = 1 << 1;
     public static final long MENU_ITEM_PIN_TO_SIDEBAR = 1 << 2;
     public static final long MENU_ITEM_SHARE_LINK = 1 << 3;
-    public static final long MENU_ITEM_SELECT_ACCOUNT = 1 << 4;
     public static final long MENU_ITEM_NOT_INTERESTED = 1 << 5;
     public static final long MENU_ITEM_REMOVE_FROM_HISTORY = 1 << 6;
     public static final long MENU_ITEM_MOVE_SECTION_UP = 1 << 7;
@@ -68,10 +66,9 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
     public static final long MENU_ITEM_PLAY_FROM_START = 1L << 36;
     public static final long MENU_ITEM_BLOCK_CHANNEL = 1L << 37;
     public static final long MENU_ITEM_ADD_TO_WATCH_LATER = 1L << 38;
-    public static final int TOP_BUTTON_BROWSE_ACCOUNTS = 1;
     public static final int TOP_BUTTON_CHANGE_LANGUAGE = 1 << 1;
     public static final int TOP_BUTTON_SEARCH = 1 << 2;
-    public static final int TOP_BUTTON_DEFAULT = TOP_BUTTON_SEARCH | TOP_BUTTON_BROWSE_ACCOUNTS;
+    public static final int TOP_BUTTON_DEFAULT = TOP_BUTTON_SEARCH;
     public static final long UI_TWEAK_ROUNDED_CORNERS = 1;
     public static final long MENU_ITEM_DEFAULT = MENU_ITEM_PIN_TO_SIDEBAR | MENU_ITEM_NOT_INTERESTED | MENU_ITEM_NOT_RECOMMEND_CHANNEL
             | MENU_ITEM_REMOVE_FROM_HISTORY | MENU_ITEM_BLOCK_CHANNEL | MENU_ITEM_MOVE_SECTION_UP | MENU_ITEM_MOVE_SECTION_DOWN
@@ -86,14 +83,14 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
             MENU_ITEM_REMOVE_FROM_SUBSCRIPTIONS, MENU_ITEM_MARK_AS_WATCHED, MENU_ITEM_PLAYLIST_ORDER, MENU_ITEM_PLAY_NEXT, MENU_ITEM_ADD_TO_QUEUE,
             MENU_ITEM_SHOW_QUEUE, MENU_ITEM_OPEN_CHANNEL, MENU_ITEM_OPEN_PLAYLIST, MENU_ITEM_SUBSCRIBE, MENU_ITEM_EXCLUDE_FROM_CONTENT_BLOCK,
             MENU_ITEM_PIN_TO_SIDEBAR, MENU_ITEM_SAVE_REMOVE_PLAYLIST, MENU_ITEM_OPEN_DESCRIPTION, MENU_ITEM_OPEN_COMMENTS, MENU_ITEM_SHARE_LINK,
-            MENU_ITEM_SHARE_EMBED_LINK, MENU_ITEM_SHARE_QR_LINK, MENU_ITEM_SELECT_ACCOUNT, MENU_ITEM_TOGGLE_HISTORY, MENU_ITEM_CLEAR_HISTORY,
+            MENU_ITEM_SHARE_EMBED_LINK, MENU_ITEM_SHARE_QR_LINK, MENU_ITEM_TOGGLE_HISTORY, MENU_ITEM_CLEAR_HISTORY,
             MENU_ITEM_MOVE_SECTION_UP, MENU_ITEM_MOVE_SECTION_DOWN, MENU_ITEM_RENAME_SECTION, MENU_ITEM_UPDATE_CHECK
     };
     public static final long UI_TWEAK_DEFAULT = UI_TWEAK_ROUNDED_CORNERS;
     @SuppressLint("StaticFieldLeak")
     private static MainUIData sInstance;
     private final Context mContext;
-    private final AppPrefs mPrefs;
+    private final AppPreferences mPrefs;
     private boolean mIsCardMultilineTitleEnabled;
     private boolean mIsCardMultilineSubtitleEnabled;
     private boolean mIsCardTextAutoScrollEnabled;
@@ -122,8 +119,7 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
 
     private MainUIData(Context context) {
         mContext = context;
-        mPrefs = AppPrefs.instance(context);
-        mPrefs.addListener(this);
+        mPrefs = AppPreferences.instance(context);
         initColorSchemes();
         restoreState();
     }
@@ -434,7 +430,7 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
     }
 
     private void restoreState() {
-        String data = mPrefs.getProfileData(MAIN_UI_DATA);
+        String data = mPrefs.getData(MAIN_UI_DATA);
 
         String[] split = Helpers.splitData(data);
 
@@ -504,7 +500,7 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
     }
 
     private void persistStateInt() {
-        mPrefs.setProfileData(MAIN_UI_DATA, Helpers.mergeData(null,
+        mPrefs.setData(MAIN_UI_DATA, Helpers.mergeData(null,
                 mVideoGridScale, mUIScale, mColorSchemeIndex, mIsCardMultilineTitleEnabled,
                 mChannelCategorySorting, mPlaylistsStyle, mCardTitleLinesNum, mIsCardTextAutoScrollEnabled,
                 mIsUploadsOldLookEnabled, mIsUploadsAutoLoadEnabled, mCardTextScrollSpeed, mMenuItems, mTopButtons,
@@ -545,11 +541,5 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
         if (mChannelCategorySorting == CHANNEL_SORTING_DEFAULT) {
             mChannelCategorySorting = CHANNEL_SORTING_LAST_VIEWED;
         }
-    }
-
-    @Override
-    public void onProfileChanged() {
-        restoreState();
-        onDataChange();
     }
 }

@@ -7,7 +7,6 @@ import android.util.Pair;
 import androidx.annotation.NonNull;
 
 import com.liskovsoft.sharedutils.helpers.Helpers;
-import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.ProfileChangeListener;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 
 import java.util.ArrayList;
@@ -17,11 +16,11 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.TreeSet;
 
-public class BlockedChannelData implements ProfileChangeListener {
+public class BlockedChannelData {
     private static final String BLOCKED_CHANNEL_DATA = "blocked_channel_data";
     @SuppressLint("StaticFieldLeak")
     private static BlockedChannelData sInstance;
-    private final AppPrefs mPrefs;
+    private final AppPreferences mPrefs;
     private final TreeSet<Channel> mChannels =
             new TreeSet<>((channel1, channel2) -> {
                 int result = Helpers.compareToIgnoreCase(channel1.channelName, channel2.channelName);
@@ -62,8 +61,7 @@ public class BlockedChannelData implements ProfileChangeListener {
     }
 
     private BlockedChannelData(Context context) {
-        mPrefs = AppPrefs.instance(context);
-        mPrefs.addListener(this);
+        mPrefs = AppPreferences.instance(context);
         restoreState();
     }
 
@@ -195,7 +193,7 @@ public class BlockedChannelData implements ProfileChangeListener {
     }
 
     private synchronized void restoreState() {
-        String data = mPrefs.getProfileData(BLOCKED_CHANNEL_DATA);
+        String data = mPrefs.getData(BLOCKED_CHANNEL_DATA);
 
         String[] split = Helpers.splitData(data);
 
@@ -232,7 +230,7 @@ public class BlockedChannelData implements ProfileChangeListener {
 
     private void persistStateInt() {
         // Convert Set to List for persistence
-        mPrefs.setProfileData(BLOCKED_CHANNEL_DATA, Helpers.mergeData(
+        mPrefs.setData(BLOCKED_CHANNEL_DATA, Helpers.mergeData(
                 mChannels, null));
     }
 
@@ -250,10 +248,5 @@ public class BlockedChannelData implements ProfileChangeListener {
         for (BlockedChannelListener listener : mListeners) {
             listener.onChanged();
         }
-    }
-
-    @Override
-    public void onProfileChanged() {
-        restoreState();
     }
 }

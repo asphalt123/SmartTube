@@ -4,7 +4,8 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
-import com.liskovsoft.smartyoutubetv2.common.prefs.common.DataChangeBase;
+import com.liskovsoft.smartyoutubetv2.common.prefs.common.DataChangeBase;
+
 import java.util.UUID;
 
 public class RemoteControlData extends DataChangeBase {
@@ -12,7 +13,7 @@ public class RemoteControlData extends DataChangeBase {
     @SuppressLint("StaticFieldLeak")
     private static RemoteControlData sInstance;
     private final Context mContext;
-    private final AppPrefs mAppPrefs;
+    private final AppPreferences mAppPreferences;
     private boolean mIsDeviceLinkEnabled;
     private boolean mIsRunInBackgroundEnabled;
     private boolean mIsFinishOnDisconnectEnabled;
@@ -25,7 +26,7 @@ public class RemoteControlData extends DataChangeBase {
 
     private RemoteControlData(Context context) {
         mContext = context;
-        mAppPrefs = AppPrefs.instance(mContext);
+        mAppPreferences = AppPreferences.instance(mContext);
         restoreState();
     }
 
@@ -120,7 +121,7 @@ public class RemoteControlData extends DataChangeBase {
     }
 
     private void restoreState() {
-        String data = mAppPrefs.getData(DEVICE_LINK_DATA);
+        String data = mAppPreferences.getData(DEVICE_LINK_DATA);
 
         String[] split = Helpers.splitData(data);
 
@@ -137,7 +138,7 @@ public class RemoteControlData extends DataChangeBase {
     }
 
     private void persistState() {
-        mAppPrefs.setData(DEVICE_LINK_DATA, Helpers.mergeData(
+        mAppPreferences.setData(DEVICE_LINK_DATA, Helpers.mergeData(
                 null, null, mIsDeviceLinkEnabled, mIsFinishOnDisconnectEnabled, mIsConnectMessagesEnabled,
                 mIsRemoteHistoryDisabled, mLastVideo, mIsConnectedBefore, mIsDialEnabled, mDialUdn
         ));

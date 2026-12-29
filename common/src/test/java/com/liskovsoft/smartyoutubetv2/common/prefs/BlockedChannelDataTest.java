@@ -24,7 +24,7 @@ public class BlockedChannelDataTest {
     @Before
     public void setUp() throws Exception {
         resetSingleton(BlockedChannelData.class, "sInstance");
-        resetSingleton(AppPrefs.class, "sInstance");
+        resetSingleton(AppPreferences.class, "sInstance");
         mBlockedChannelData = BlockedChannelData.instance(RuntimeEnvironment.getApplication());
     }
 
@@ -32,7 +32,7 @@ public class BlockedChannelDataTest {
     public void tearDown() throws Exception {
         Utils.sHandler.removeCallbacksAndMessages(null);
         resetSingleton(BlockedChannelData.class, "sInstance");
-        resetSingleton(AppPrefs.class, "sInstance");
+        resetSingleton(AppPreferences.class, "sInstance");
     }
 
     @Test

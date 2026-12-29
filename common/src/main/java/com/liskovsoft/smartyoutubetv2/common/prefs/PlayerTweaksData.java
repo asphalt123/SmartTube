@@ -6,11 +6,10 @@ import android.os.Build.VERSION;
 
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
-import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.ProfileChangeListener;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 
-public class PlayerTweaksData implements ProfileChangeListener {
+public class PlayerTweaksData {
     private static final String VIDEO_PLAYER_TWEAKS_DATA = "video_player_tweaks_data";
     public static final int PLAYER_DATA_SOURCE_DEFAULT = 0;
     public static final int PLAYER_DATA_SOURCE_OKHTTP = 1;
@@ -53,7 +52,7 @@ public class PlayerTweaksData implements ProfileChangeListener {
     public static final int DNS_TYPE_GOOGLE = GlobalPreferences.DNS_TYPE_GOOGLE;
     @SuppressLint("StaticFieldLeak")
     private static PlayerTweaksData sInstance;
-    private final AppPrefs mPrefs;
+    private final AppPreferences mPrefs;
     private boolean mIsAmlogicFixEnabled;
     private boolean mIsAmazonFrameDropFixEnabled;
     private boolean mIsSonyFrameDropFixEnabled;
@@ -115,8 +114,7 @@ public class PlayerTweaksData implements ProfileChangeListener {
     private final Runnable mPersistDataInt = this::persistDataInt;
 
     private PlayerTweaksData(Context context) {
-        mPrefs = AppPrefs.instance(context);
-        mPrefs.addListener(this);
+        mPrefs = AppPreferences.instance(context);
         restoreData();
     }
 
@@ -716,7 +714,7 @@ public class PlayerTweaksData implements ProfileChangeListener {
     }
 
     private void restoreData() {
-        String data = mPrefs.getProfileData(VIDEO_PLAYER_TWEAKS_DATA);
+        String data = mPrefs.getData(VIDEO_PLAYER_TWEAKS_DATA);
 
         String[] split = Helpers.splitData(data);
 
@@ -803,7 +801,7 @@ public class PlayerTweaksData implements ProfileChangeListener {
     }
 
     private void persistDataInt() {
-        mPrefs.setProfileData(VIDEO_PLAYER_TWEAKS_DATA, Helpers.mergeData(
+        mPrefs.setData(VIDEO_PLAYER_TWEAKS_DATA, Helpers.mergeData(
                 mIsAmlogicFixEnabled, mIsAmazonFrameDropFixEnabled, mIsSnapToVsyncDisabled,
                 mIsProfileLevelCheckSkipped, mIsSWDecoderForced, mIsTextureViewEnabled,
                 null, mIsSetOutputSurfaceWorkaroundEnabled, mIsAudioSyncFixEnabled, mIsKeepFinishedActivityEnabled, mIsHlsStreamsForced,
@@ -828,11 +826,5 @@ public class PlayerTweaksData implements ProfileChangeListener {
             int bits = 32 - 24;
             mPlayerButtons = mPlayerButtons << bits >>> bits; // remove auto enabled bits
         }
-    }
-
-    @Override
-    public void onProfileChanged() {
-        Utils.removeCallbacks(mPersistDataInt);
-        restoreData();
     }
 }

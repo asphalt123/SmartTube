@@ -18,7 +18,6 @@ import com.liskovsoft.smartyoutubetv2.common.exoplayer.other.SubtitleManager.Sub
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.ExoFormatItem;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.track.MediaTrack;
-import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.ProfileChangeListener;
 import com.liskovsoft.smartyoutubetv2.common.prefs.common.DataChangeBase;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 
@@ -27,7 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public class PlayerData extends DataChangeBase implements PlayerConstants, ProfileChangeListener {
+public class PlayerData extends DataChangeBase implements PlayerConstants {
     private static final String VIDEO_PLAYER_DATA = "video_player_data";
     public static final int OK_ONLY_UI = 0;
     public static final int OK_UI_AND_PAUSE = 1;
@@ -40,7 +39,7 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
     public static final int SEEK_PREVIEW_CAROUSEL_FAST = 3;
     @SuppressLint("StaticFieldLeak")
     private static PlayerData sInstance;
-    private final AppPrefs mPrefs;
+    private final AppPreferences mPrefs;
     private int mOKButtonBehavior;
     private int mUiHideTimeoutSec;
     private boolean mIsSeekConfirmPauseEnabled;
@@ -129,8 +128,7 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
     }
 
     private PlayerData(Context context) {
-        mPrefs = AppPrefs.instance(context);
-        mPrefs.addListener(this);
+        mPrefs = AppPreferences.instance(context);
         initSubtitleStyles();
         initDefaultFormats();
         restoreState();
@@ -780,7 +778,7 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
     }
 
     private void restoreState() {
-        String data = mPrefs.getProfileData(VIDEO_PLAYER_DATA);
+        String data = mPrefs.getData(VIDEO_PLAYER_DATA);
 
         String[] split = Helpers.splitData(data);
 
@@ -874,7 +872,7 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
     }
 
     private void persistStateInt() {
-        mPrefs.setProfileData(VIDEO_PLAYER_DATA, Helpers.mergeData(mOKButtonBehavior, mUiHideTimeoutSec, null,
+        mPrefs.setData(VIDEO_PLAYER_DATA, Helpers.mergeData(mOKButtonBehavior, mUiHideTimeoutSec, null,
                 mSeekPreviewMode, mIsSeekConfirmPauseEnabled, mIsClockEnabled, mIsRemainingTimeEnabled, mBackgroundMode, null,
                 mVideoFormat, mAudioFormat, mSubtitleFormat, mVideoBufferType, mSubtitleStyleIndex, mResizeMode, mSpeed,
                 mIsAfrEnabled, mIsAfrFpsCorrectionEnabled, mIsAfrResSwitchEnabled, null, mAudioDelayMs, mIsAllSpeedEnabled, null, null,
@@ -886,15 +884,5 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
                 mIsSpeedPerChannelEnabled, Helpers.mergeArray(mSpeeds.values().toArray()), mPitch, mIsSkipShortsEnabled, mLastAudioLanguages,
                 mIsVideoFlipEnabled, mIsAudioDelayEnabled
         ));
-    }
-
-    @Override
-    public void onProfileChanged() {
-        Utils.removeCallbacks(mPersistStateInt);
-
-        // reset on profile change
-        mSpeeds.clear();
-
-        restoreState();
     }
 }

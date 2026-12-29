@@ -17,7 +17,7 @@ import com.google.android.exoplayer2.text.TextOutput;
 import com.google.android.exoplayer2.ui.SubtitleView;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.smartyoutubetv2.common.R;
-import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
+import com.liskovsoft.smartyoutubetv2.common.prefs.AppPreferences;
 import com.liskovsoft.smartyoutubetv2.common.prefs.common.DataChangeBase.OnDataChange;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 
@@ -29,7 +29,7 @@ public class SubtitleManager implements TextOutput, OnDataChange {
     private final SubtitleView mSubtitleView;
     private final Context mContext;
     private final List<SubtitleStyle> mSubtitleStyles = new ArrayList<>();
-    private final AppPrefs mPrefs;
+    private final AppPreferences mPrefs;
     private final PlayerData mPlayerData;
     private CharSequence subsBuffer;
 
@@ -58,7 +58,7 @@ public class SubtitleManager implements TextOutput, OnDataChange {
     public SubtitleManager(SubtitleView subtitleView) {
         mContext = subtitleView.getContext();
         mSubtitleView = subtitleView;
-        mPrefs = AppPrefs.instance(mContext);
+        mPrefs = AppPreferences.instance(mContext);
         mPlayerData = PlayerData.instance(mContext);
         mPlayerData.setOnChange(this);
         configureSubtitleView();

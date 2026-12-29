@@ -7,13 +7,12 @@ import androidx.annotation.Nullable;
 
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
-import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
-import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.ProfileChangeListener;
+import com.liskovsoft.smartyoutubetv2.common.prefs.AppPreferences;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 
 import java.util.List;
 
-public class VideoStateService implements ProfileChangeListener {
+public class VideoStateService {
     @SuppressLint("StaticFieldLeak")
     private static VideoStateService sInstance;
     private static final int LOW_RAM_STATE_MAX_SIZE = 50;
@@ -23,7 +22,7 @@ public class VideoStateService implements ProfileChangeListener {
     // As one video might correspond to multiple Video objects.
     //private final Map<String, State> mStates = Helpers.createLRUMap(MAX_PERSISTENT_STATE_SIZE);
     private final List<State> mStates;
-    private final AppPrefs mPrefs;
+    private final AppPreferences mPrefs;
     private static final String DELIM = "&si;";
     private boolean mIsHistoryBroken;
     private final Runnable mPersistStateInt = () -> {
@@ -36,8 +35,7 @@ public class VideoStateService implements ProfileChangeListener {
     private long mSessionStartTimeMs;
 
     private VideoStateService(Context context) {
-        mPrefs = AppPrefs.instance(context);
-        mPrefs.addListener(this);
+        mPrefs = AppPreferences.instance(context);
         mStates = Helpers.createSafeLRUList(
                 Utils.isEnoughRam() ? HIGH_RAM_STATE_MAX_SIZE : LOW_RAM_STATE_MAX_SIZE);
         restoreState();
@@ -203,10 +201,6 @@ public class VideoStateService implements ProfileChangeListener {
         }
     }
 
-    @Override
-    public void onProfileChanged() {
-        restoreState();
-    }
 
     private void setStateDataSafe(String data) {
         try {

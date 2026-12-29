@@ -21,7 +21,6 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.interfaces.VideoGrou
 import com.liskovsoft.smartyoutubetv2.common.app.views.SearchView;
 import com.liskovsoft.smartyoutubetv2.common.misc.BrowseProcessorManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
-import com.liskovsoft.smartyoutubetv2.common.prefs.AccountsData;
 import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
 import io.reactivex.disposables.Disposable;
 
@@ -63,11 +62,6 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
     @Override
     public void onViewInitialized() {
         super.onViewInitialized();
-
-        if (!AccountsData.instance(getContext()).isPasswordAccepted()) {
-            getView().finishReally();
-            return;
-        }
 
         getView().setTagsProvider(new MediaServiceSearchTagProvider(getSearchData().isSearchHistoryDisabled()));
 
