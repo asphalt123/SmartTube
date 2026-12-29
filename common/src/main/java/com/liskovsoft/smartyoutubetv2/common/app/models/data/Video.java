@@ -362,11 +362,34 @@ public final class Video {
                 // Two cases to detect label: 1) Description is long (4 items); 2) First item of info is too short (2 letters)
                 //result = split.length < 4 && split[0].trim().length() > 2 ? split[0] : split[1];
                 result = split.length < 4 ? split[0] : split[1];
+
+                if (TextUtils.isEmpty(result) || TextUtils.isEmpty(result.trim())) {
+                    for (String part : split) {
+                        if (!TextUtils.isEmpty(part) && !TextUtils.isEmpty(part.trim())) {
+                            result = part;
+                            break;
+                        }
+                    }
+                }
             }
         }
 
+        if (TextUtils.isEmpty(result)) {
+            return null;
+        }
+
+        result = result.trim();
+
+        if (result.isEmpty()) {
+            return null;
+        }
+
         // Skip subtitles starting with number of views (e.g. 1.4M views). Usually found in channel uploads.
-        return !TextUtils.isEmpty(result) && (!belongsToChannelUploads() || !Helpers.isNumeric(result.substring(0, 1))) ? result.trim() : null;
+        if (belongsToChannelUploads() && Helpers.isNumeric(result.substring(0, 1))) {
+            return null;
+        }
+
+        return result;
     }
 
     private String getDelim(String secondTitle) {

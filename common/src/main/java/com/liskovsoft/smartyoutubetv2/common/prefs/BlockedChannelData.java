@@ -35,7 +35,7 @@ public class BlockedChannelData {
         public String channelName;
 
         public Channel(String channelId, String channelName) {
-            this.channelId = channelId;
+            this.channelId = normalizeId(channelId);
             this.channelName = normalizeName(channelName);
         }
 
@@ -77,11 +77,13 @@ public class BlockedChannelData {
      * Add a channel to the block list
      */
     public void addChannel(String channelId, String channelName) {
-        if (Helpers.allNulls(channelId, channelName)) {
+        Channel channel = new Channel(channelId, channelName);
+
+        if (channel.channelId == null && channel.channelName == null) {
             return;
         }
 
-        replaceChannel(new Channel(channelId, channelName));
+        replaceChannel(channel);
 
         persistState();
         notifyListeners();
@@ -91,11 +93,13 @@ public class BlockedChannelData {
      * Remove a channel from the list
      */
     public void removeChannel(String channelId, String channelName) {
-        if (Helpers.allNulls(channelId, channelName) || mChannels.isEmpty()) {
+        Channel channel = new Channel(channelId, channelName);
+
+        if ((channel.channelId == null && channel.channelName == null) || mChannels.isEmpty()) {
             return;
         }
 
-        removeMatchingChannels(new Channel(channelId, channelName));
+        removeMatchingChannels(channel);
 
         persistState();
         notifyListeners();
@@ -105,10 +109,15 @@ public class BlockedChannelData {
      * Check if a channel is blocked
      */
     public boolean containsChannel(String channelId, String channelName) {
+        String id = normalizeId(channelId);
         String name = normalizeName(channelName);
 
+        if (id == null && name == null) {
+            return false;
+        }
+
         for (Channel item : mChannels) {
-            if (matches(item, channelId, name)) {
+            if (matches(item, id, name)) {
                 return true;
             }
         }
@@ -124,7 +133,7 @@ public class BlockedChannelData {
             return channelId.equals(item.channelId);
         }
 
-        return channelName != null && channelName.equalsIgnoreCase(item.channelName);
+        return channelName != null && item.channelName != null && channelName.equalsIgnoreCase(item.channelName);
     }
 
     /**
@@ -136,9 +145,23 @@ public class BlockedChannelData {
             return null;
         }
 
-        // limit 2: the result is never an empty array, even if the name is a lone delimiter
-        String result = name.split("\u00A0|\u2022", 2)[0].trim();
-        return result.isEmpty() ? name.trim() : result;
+        for (String part : name.split("\u00A0|\u2022")) {
+            String result = part.trim();
+            if (!result.isEmpty()) {
+                return result;
+            }
+        }
+
+        return null;
+    }
+
+    private static String normalizeId(String id) {
+        if (id == null) {
+            return null;
+        }
+
+        String result = id.trim();
+        return result.isEmpty() ? null : result;
     }
 
     private void removeMatchingChannels(Channel channel) {
@@ -165,7 +188,7 @@ public class BlockedChannelData {
         List<Pair<String, String>> result = new ArrayList<>();
 
         for (Channel item : mChannels) {
-            result.add(new Pair<>(item.channelId, item.channelName));
+            result.add(new Pair<>(item.channelId, item.channelName != null ? item.channelName : item.channelId));
         }
 
         return result;
@@ -200,7 +223,9 @@ public class BlockedChannelData {
         mChannels.clear();
 
         for (Channel channel : Helpers.parseList(split, 0, Channel::fromString)) {
-            replaceChannel(channel);
+            if (channel != null && (channel.channelId != null || channel.channelName != null)) {
+                replaceChannel(channel);
+            }
         }
         // null
 
@@ -213,7 +238,8 @@ public class BlockedChannelData {
         if (!channelIdsWithNames.isEmpty()) {
             for (Entry<String, String> entry : channelIdsWithNames.entrySet()) {
                 Channel channel = new Channel(entry.getKey(), entry.getValue());
-                if (!containsChannel(channel.channelId, channel.channelName)) {
+                if ((channel.channelId != null || channel.channelName != null) &&
+                        !containsChannel(channel.channelId, channel.channelName)) {
                     mChannels.add(channel);
                 }
             }

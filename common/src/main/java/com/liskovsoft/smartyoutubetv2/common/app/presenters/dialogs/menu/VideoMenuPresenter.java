@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.menu;
 
 import android.content.Context;
+import android.text.TextUtils;
 import com.liskovsoft.mediaserviceinterfaces.MediaItemService;
 import com.liskovsoft.mediaserviceinterfaces.ServiceManager;
 import com.liskovsoft.mediaserviceinterfaces.data.FeedbackReasons.FeedbackItem;
@@ -484,7 +485,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         String channelId = mVideo.channelId;
         String channelName = mVideo.getAuthor();
 
-        if (channelName == null) {
+        if (TextUtils.isEmpty(channelName) && TextUtils.isEmpty(channelId)) {
             return;
         }
 

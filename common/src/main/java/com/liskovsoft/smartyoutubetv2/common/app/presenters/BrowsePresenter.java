@@ -48,6 +48,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -704,7 +705,9 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         switch (section.getType()) {
             case BrowseSection.TYPE_GRID:
             case BrowseSection.TYPE_SHORTS_GRID:
-                if (mGridMapping.containsKey(section.getId())) {
+                if (section.getId() == MediaGroup.TYPE_HISTORY && !isSignedIn()) {
+                    updateLocalHistoryGrid(section);
+                } else if (mGridMapping.containsKey(section.getId())) {
                     Observable<MediaGroup> group = mGridMapping.get(section.getId());
                     updateVideoGrid(section, group, section.isAuthOnly());
                 } else if (mLocalGridMappings.containsKey(section.getId())) {
@@ -742,6 +745,18 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         videoGroup.setAction(VideoGroup.ACTION_REPLACE);
         videoGroup.setId(videoGroup.hashCode());
         videoGroup.setTitle(section.getTitle());
+        getView().updateSection(videoGroup);
+        getView().showProgressBar(false);
+    }
+
+    private void updateLocalHistoryGrid(BrowseSection section) {
+        if (getView() == null) {
+            return;
+        }
+
+        VideoGroup videoGroup = VideoGroup.from(section, -1);
+        videoGroup.setAction(VideoGroup.ACTION_REPLACE);
+        appendAllLocalHistory(videoGroup);
         getView().updateSection(videoGroup);
         getView().showProgressBar(false);
     }
@@ -792,15 +807,20 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
                         mediaGroups -> {
                             getView().showProgressBar(false);
 
-                            filterHomeIfNeeded(mediaGroups);
+                            List<MediaGroup> filteredGroups = filterHomeIfNeeded(mediaGroups);
 
-                            for (MediaGroup mediaGroup : mediaGroups) {
-                                if (mediaGroup.isEmpty()) {
-                                    Log.e(TAG, "loadRowsHeader: MediaGroup is empty. Group Name: " + mediaGroup.getTitle());
+                            for (MediaGroup mediaGroup : filteredGroups) {
+                                if (mediaGroup == null || mediaGroup.isEmpty()) {
+                                    Log.e(TAG, "loadRowsHeader: MediaGroup is empty. Group Name: " + (mediaGroup != null ? mediaGroup.getTitle() : null));
                                     continue;
                                 }
 
                                 VideoGroup videoGroup = VideoGroup.from(mediaGroup, section, groupIndex.incrementAndGet());
+
+                                if (videoGroup.isEmpty()) {
+                                    Log.e(TAG, "loadRowsHeader: VideoGroup is empty. Group Name: " + mediaGroup.getTitle());
+                                    continue;
+                                }
 
                                 if (TextUtils.isEmpty(videoGroup.getTitle())) {
                                     videoGroup.setTitle(getContext().getString(R.string.suggestions));
@@ -864,7 +884,9 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
                         },
                         error -> {
                             Log.e(TAG, "updateGridHeader error: %s", error.getMessage());
-                            handleLoadError(error);
+                            if (!showLocalHistoryIfAvailable(section)) {
+                                handleLoadError(error);
+                            }
                         }, () -> handleLoadError(null));
 
         mActions.add(updateAction);
@@ -938,6 +960,10 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
     private void authCheck(boolean check, Runnable callback) {
         callback.run();
+    }
+
+    private boolean isSignedIn() {
+        return getSignInService() != null && getSignInService().isSigned();
     }
 
     /**
@@ -1059,16 +1085,17 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         return result != null ? result : previousSection;
     }
 
-    private void filterHomeIfNeeded(List<MediaGroup> mediaGroups) {
+    private List<MediaGroup> filterHomeIfNeeded(List<MediaGroup> mediaGroups) {
         if (mediaGroups == null || !isHomeSection()) {
-            return;
+            return mediaGroups;
         }
 
         BlockedChannelData blockedChannelData = BlockedChannelData.instance(getContext());
+        List<MediaGroup> filteredGroups = new ArrayList<>();
 
-        Helpers.removeIf(mediaGroups, value -> {
+        for (MediaGroup value : mediaGroups) {
             if (value == null) {
-                return true;
+                continue;
             }
 
             if (Helpers.containsAny(
@@ -1086,23 +1113,74 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
                     getContext().getString(R.string.breaking_news_row_name),
                     getContext().getString(R.string.covid_news_row_name)
             )) {
-                return true;
+                continue;
             }
 
             if (!blockedChannelData.isEmpty()) {
-                List<MediaItem> mediaItems = value.getMediaItems();
-
-                if (mediaItems != null) {
-                    Helpers.removeIf(mediaItems, item -> {
-                        Video video = Video.from(item);
-                        return video != null && !video.isChapter &&
-                                blockedChannelData.containsChannel(video.channelId, video.getAuthor());
-                    });
-                }
+                removeBlockedVideos(value, blockedChannelData);
             }
 
-            return value.isEmpty();
-        });
+            if (value.isEmpty()) {
+                continue;
+            }
+
+            filteredGroups.add(value);
+        }
+
+        return filteredGroups;
+    }
+
+    private void removeBlockedVideos(MediaGroup mediaGroup, BlockedChannelData blockedChannelData) {
+        List<MediaItem> mediaItems = mediaGroup.getMediaItems();
+
+        if (mediaItems == null) {
+            return;
+        }
+
+        try {
+            Iterator<MediaItem> iterator = mediaItems.iterator();
+
+            while (iterator.hasNext()) {
+                MediaItem item = iterator.next();
+                Video video = Video.from(item);
+
+                if (video == null || video.isChapter || video.isEmpty()) {
+                    continue;
+                }
+
+                String channelId = video.channelId;
+                String channelName = video.getAuthor();
+
+                if (TextUtils.isEmpty(channelName)) {
+                    channelName = video.author;
+                }
+
+                if (TextUtils.isEmpty(channelId) && TextUtils.isEmpty(channelName)) {
+                    continue;
+                }
+
+                if (blockedChannelData.containsChannel(channelId, channelName)) {
+                    iterator.remove();
+                }
+            }
+        } catch (UnsupportedOperationException e) {
+            Log.e(TAG, "removeBlockedVideos: read only collection");
+        }
+    }
+
+    private boolean showLocalHistoryIfAvailable(BrowseSection section) {
+        if (section == null || section.getId() != MediaGroup.TYPE_HISTORY) {
+            return false;
+        }
+
+        VideoStateService stateService = VideoStateService.instance(getContext());
+
+        if (stateService == null || stateService.isEmpty()) {
+            return false;
+        }
+
+        updateLocalHistoryGrid(section);
+        return true;
     }
 
     private int moveToTopIfNeeded(MediaGroup mediaGroup) {
@@ -1280,7 +1358,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
         VideoStateService stateService = VideoStateService.instance(getContext());
 
-        if (stateService.isEmpty() || (!stateService.isHistoryBroken() && !videoGroup.isEmpty())) {
+        if (stateService == null || stateService.isEmpty() || (!stateService.isHistoryBroken() && !videoGroup.isEmpty())) {
             return;
         }
 
@@ -1294,6 +1372,24 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         for (State state : stateService.getStates()) {
             if (lastHistoryItem == null || state.timestamp > stateService.getSessionStartTimeMs()) {
                 videoGroup.add(0, state.video);
+            }
+        }
+    }
+
+    private void appendAllLocalHistory(VideoGroup videoGroup) {
+        VideoStateService stateService = VideoStateService.instance(getContext());
+
+        if (stateService == null) {
+            return;
+        }
+
+        List<State> states = stateService.getStates();
+
+        for (int i = states.size() - 1; i >= 0; i--) {
+            State state = states.get(i);
+
+            if (state != null && state.video != null) {
+                videoGroup.add(state.video);
             }
         }
     }
