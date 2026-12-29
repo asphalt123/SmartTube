@@ -22,6 +22,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 public class BackupAndRestoreHelper implements OnResult {
     public static final String BACKUP_FOLDER_NAME = "SmartTubeBackup";
@@ -168,28 +171,233 @@ public class BackupAndRestoreHelper implements OnResult {
         );
     }
 
+    public boolean isBackupZip(File zipFile) {
+        if (zipFile == null || !zipFile.exists()) {
+            return false;
+        }
+
+        List<String> entries = ZipHelper2.getEntryNames(zipFile);
+
+        for (String entry : entries) {
+            String name = ZipHelper2.normalizeEntryName(entry);
+
+            if (name.isEmpty()) {
+                continue;
+            }
+
+            if (name.startsWith("data/") || name.startsWith("Backup/")
+                    || name.contains("/Backup/") || isPkgBackupEntry(name)
+                    || name.startsWith("shared_prefs/") || name.startsWith("files/")
+                    || isPrefsXml(name)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public void unpackTempZip(File tempZip) {
-        if (!tempZip.exists()) {
+        unpackTempZip(tempZip, FileHelpers.getExternalMediaDirectory(mContext), true);
+    }
+
+    public void unpackTempZip(File tempZip, boolean deleteSource) {
+        unpackTempZip(tempZip, FileHelpers.getExternalMediaDirectory(mContext), deleteSource);
+    }
+
+    public void unpackTempZip(File tempZip, File mediaDir, boolean deleteSource) {
+        if (tempZip == null || !tempZip.exists()) {
             return;
         }
 
-        // Target folder: /Android/media/<package>/data
-        File mediaDir = FileHelpers.getExternalMediaDirectory(mContext);
+        // Target folder: <mediaDir>/data/<package>/Backup
         File dataDir = new File(mediaDir, "data");
+        File packageDir = new File(dataDir, mContext.getPackageName());
+        File packageBackupDir = new File(packageDir, "Backup");
 
-        // Remove old data
-        if (dataDir.exists()) FileHelpers.delete(dataDir);
+        List<String> entries = ZipHelper2.getEntryNames(tempZip);
+        String wrapperPrefix = findWrapperPrefix(entries);
 
-        if (ZipHelper2.hasRootDir(tempZip, "data")) {
-            // Unpack ZIP with data folder
-            ZipHelper2.unzip(tempZip, mediaDir);
-        } else {
-            // Seems we've packed the contents of the data dir not data itself
-            ZipHelper2.unzip(tempZip, dataDir);
+        boolean hasDataRoot = false;
+        boolean hasSharedPrefsRoot = false;
+        boolean hasBackupRoot = false;
+        boolean hasPkgBackupRoot = false;
+        boolean hasRootXml = false;
+
+        for (String entry : entries) {
+            String name = ZipHelper2.normalizeEntryName(entry);
+
+            if (wrapperPrefix != null && name.startsWith(wrapperPrefix)) {
+                name = name.substring(wrapperPrefix.length());
+            }
+
+            if (name.isEmpty()) {
+                continue;
+            }
+
+            if (name.startsWith("data/")) {
+                hasDataRoot = true;
+            } else if (name.startsWith("shared_prefs/") || name.startsWith("files/")) {
+                hasSharedPrefsRoot = true;
+            } else if (name.startsWith("Backup/")) {
+                hasBackupRoot = true;
+            } else if (isPkgBackupEntry(name)) {
+                hasPkgBackupRoot = true;
+            } else if (!name.contains("/") && name.endsWith(".xml")) {
+                hasRootXml = true;
+            }
         }
 
-        // Delete the temporary ZIP
-        tempZip.delete();
+        File sourceZip = tempZip;
+        File restoreTempZip = null;
+
+        if (isInsideDir(tempZip, dataDir)) {
+            restoreTempZip = new File(mediaDir, ".restore_temp.zip");
+            FileHelpers.copy(tempZip, restoreTempZip);
+            sourceZip = restoreTempZip;
+        }
+
+        // Remove old backup data for affected packages only
+        Set<String> packageNames = getPackageNames(entries, wrapperPrefix);
+
+        if (packageNames.isEmpty()) {
+            if (hasDataRoot || hasPkgBackupRoot || hasBackupRoot || hasSharedPrefsRoot || hasRootXml) {
+                packageNames.add(mContext.getPackageName());
+            } else {
+                if (dataDir.exists()) FileHelpers.delete(dataDir);
+            }
+        }
+
+        for (String packageName : packageNames) {
+            FileHelpers.delete(new File(dataDir, packageName));
+        }
+
+        if (hasDataRoot) {
+            // Official local backup ZIP with data/ root (e.g. data/<pkg>/Backup/...)
+            ZipHelper2.unzip(sourceZip, mediaDir, wrapperPrefix);
+        } else if (hasPkgBackupRoot) {
+            // ZIP contains <pkg>/Backup/...
+            ZipHelper2.unzip(sourceZip, dataDir, wrapperPrefix);
+        } else if (hasBackupRoot) {
+            // ZIP contains Backup/... without package folder
+            packageDir.mkdirs();
+            ZipHelper2.unzip(sourceZip, packageDir, wrapperPrefix);
+        } else if (hasSharedPrefsRoot) {
+            // Google Drive backup ZIP layout: shared_prefs/ and files/ at ZIP root
+            packageBackupDir.mkdirs();
+            ZipHelper2.unzip(sourceZip, packageBackupDir, wrapperPrefix);
+        } else if (hasRootXml) {
+            // Old Google Drive backup format: XML files at ZIP root
+            File sharedPrefsDir = new File(packageBackupDir, "shared_prefs");
+            sharedPrefsDir.mkdirs();
+            ZipHelper2.unzip(sourceZip, sharedPrefsDir, wrapperPrefix);
+        } else if (ZipHelper2.hasRootDir(sourceZip, "data")) {
+            // Unpack ZIP with data folder
+            ZipHelper2.unzip(sourceZip, mediaDir, wrapperPrefix);
+        } else {
+            // Seems we've packed the contents of the data dir not data itself
+            ZipHelper2.unzip(sourceZip, dataDir, wrapperPrefix);
+        }
+
+        if (restoreTempZip != null) {
+            restoreTempZip.delete();
+        }
+
+        if (deleteSource) {
+            // Delete the temporary ZIP
+            tempZip.delete();
+        }
+    }
+
+    private boolean isInsideDir(File file, File dir) {
+        return file.getAbsolutePath().startsWith(dir.getAbsolutePath() + File.separator);
+    }
+
+    private boolean isPrefsXml(String name) {
+        return !name.contains("/") && (name.endsWith("_preferences.xml")
+                || name.endsWith(".preferences.xml") || name.endsWith("_prefs.xml")
+                || name.endsWith("GlobalPreferences.xml"));
+    }
+
+    private Set<String> getPackageNames(List<String> entries, String wrapperPrefix) {
+        Set<String> result = new HashSet<>();
+
+        for (String entry : entries) {
+            String name = ZipHelper2.normalizeEntryName(entry);
+
+            if (wrapperPrefix != null && name.startsWith(wrapperPrefix)) {
+                name = name.substring(wrapperPrefix.length());
+            }
+
+            if (name.startsWith("data/")) {
+                String[] parts = name.split("/");
+                if (parts.length >= 2 && !parts[1].isEmpty()) {
+                    result.add(parts[1]);
+                }
+            } else if (isPkgBackupEntry(name)) {
+                result.add(name.split("/")[0]);
+            }
+        }
+
+        return result;
+    }
+
+    private boolean isPkgBackupEntry(String name) {
+        String[] parts = name.split("/");
+        return parts.length >= 3 && "Backup".equals(parts[1]);
+    }
+
+    private String findWrapperPrefix(List<String> entries) {
+        String common = null;
+
+        for (String entry : entries) {
+            String name = ZipHelper2.normalizeEntryName(entry);
+
+            if (name.isEmpty()) {
+                continue;
+            }
+
+            int slash = name.indexOf('/');
+
+            if (slash < 0) {
+                return null;
+            }
+
+            String top = name.substring(0, slash + 1);
+
+            if (common == null) {
+                common = top;
+            } else if (!common.equals(top)) {
+                return null;
+            }
+        }
+
+        if (common == null) {
+            return null;
+        }
+
+        String topName = common.substring(0, common.length() - 1);
+
+        if ("data".equals(topName) || "Backup".equals(topName)
+                || "shared_prefs".equals(topName) || "files".equals(topName)) {
+            return null;
+        }
+
+        // Check whether the folder wraps a known backup root
+        for (String entry : entries) {
+            String name = ZipHelper2.normalizeEntryName(entry);
+
+            if (name.startsWith(common)) {
+                String rest = name.substring(common.length());
+
+                if (rest.startsWith("data/") || rest.startsWith("shared_prefs/")
+                        || rest.startsWith("files/") || rest.startsWith("Backup/")
+                        || (!rest.contains("/") && rest.endsWith(".xml"))) {
+                    return common;
+                }
+            }
+        }
+
+        return null;
     }
 
     private void unpackTempZip(Uri zipUri, Runnable onSuccess, OnError onError) {

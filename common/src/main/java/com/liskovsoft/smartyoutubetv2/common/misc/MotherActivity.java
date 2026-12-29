@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.os.Build.VERSION;
 import android.os.Bundle;
@@ -17,6 +18,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentActivity;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.helpers.KeyHelpers;
+import com.liskovsoft.sharedutils.helpers.PermissionHelpers;
 import com.liskovsoft.sharedutils.locale.LocaleContextWrapper;
 import com.liskovsoft.sharedutils.locale.LocaleUpdater;
 import com.liskovsoft.sharedutils.mylogger.Log;
@@ -220,6 +222,12 @@ public class MotherActivity extends FragmentActivity {
 
         // Restore this activity's screensaver policy after returning to the foreground.
         mScreensaverManager.resume();
+
+        // All files access settings screen doesn't produce a permission callback.
+        // Re-check on resume so pending backup/restore actions continue automatically.
+        if (mOnPermissions != null && PermissionHelpers.hasStoragePermissions(this)) {
+            notifyStoragePermissionsGranted();
+        }
     }
 
     @Override
@@ -344,6 +352,22 @@ public class MotherActivity extends FragmentActivity {
 
         mOnPermissions.remove(onPermissions);
         mOnPermissions.add(onPermissions);
+    }
+
+    private void notifyStoragePermissionsGranted() {
+        if (mOnPermissions == null) {
+            return;
+        }
+
+        List<OnPermissions> callbacks = new ArrayList<>(mOnPermissions);
+        mOnPermissions.clear();
+        mOnPermissions = null;
+
+        int[] grantResults = new int[] { PackageManager.PERMISSION_GRANTED };
+
+        for (OnPermissions callback : callbacks) {
+            callback.onPermissions(PermissionHelpers.REQUEST_EXTERNAL_STORAGE, new String[0], grantResults);
+        }
     }
 
     public void addOnResult(OnResult onResult) {

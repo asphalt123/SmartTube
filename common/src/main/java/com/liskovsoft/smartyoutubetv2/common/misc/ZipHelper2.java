@@ -4,6 +4,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -37,6 +39,10 @@ public class ZipHelper2 {
     }
 
     public static void unzip(File zipFile, File targetRoot) {
+        unzip(zipFile, targetRoot, null);
+    }
+
+    public static void unzip(File zipFile, File targetRoot, String stripPrefix) {
         try {
             ZipInputStream zis = new ZipInputStream(new FileInputStream(zipFile));
             String canonicalRoot = targetRoot.getCanonicalPath() + File.separator;
@@ -44,7 +50,18 @@ public class ZipHelper2 {
             byte[] buffer = new byte[8192];
 
             while ((entry = zis.getNextEntry()) != null) {
-                File out = new File(targetRoot, entry.getName());
+                String name = normalizeEntryName(entry.getName());
+
+                if (stripPrefix != null && name.startsWith(stripPrefix)) {
+                    name = name.substring(stripPrefix.length());
+                }
+
+                if (name.isEmpty()) {
+                    zis.closeEntry();
+                    continue;
+                }
+
+                File out = new File(targetRoot, name);
 
                 String canonicalOut = out.getCanonicalPath();
 
@@ -53,7 +70,7 @@ public class ZipHelper2 {
                     throw new IOException("Blocked Zip Slip entry: " + entry.getName());
                 }
 
-                if (entry.isDirectory()) {
+                if (entry.isDirectory() || name.endsWith("/")) {
                     out.mkdirs();
                 } else {
                     out.getParentFile().mkdirs();
@@ -66,6 +83,41 @@ public class ZipHelper2 {
             }
             zis.close();
         } catch (Exception e) { e.printStackTrace(); }
+    }
+
+    public static List<String> getEntryNames(File zipFile) {
+        List<String> result = new ArrayList<>();
+
+        try {
+            ZipInputStream zis = new ZipInputStream(new FileInputStream(zipFile));
+            ZipEntry entry;
+
+            while ((entry = zis.getNextEntry()) != null) {
+                result.add(entry.getName());
+                zis.closeEntry();
+            }
+            zis.close();
+        } catch (Exception e) { e.printStackTrace(); }
+
+        return result;
+    }
+
+    public static String normalizeEntryName(String name) {
+        if (name == null) {
+            return "";
+        }
+
+        name = name.replace('\\', '/');
+
+        while (name.startsWith("./")) {
+            name = name.substring(2);
+        }
+
+        while (name.startsWith("/")) {
+            name = name.substring(1);
+        }
+
+        return name;
     }
 
     public static boolean hasRootDir(File zipFile, String rootDir) {

@@ -12,6 +12,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.service.SidebarService;
+import com.liskovsoft.smartyoutubetv2.common.misc.BackupAndRestoreHelper;
 import com.liskovsoft.smartyoutubetv2.common.misc.BackupAndRestoreManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.LocalDriveBackupWorker;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
@@ -135,6 +136,13 @@ public class BackupSettingsPresenter extends BasePresenter<Void> {
                 hasFullStorageAccess ? null : getContext().getString(R.string.app_restore_desc),
                 option -> {
                     backupManager.getBackupNames(names -> showLocalRestoreDialog(backupManager, names));
+                }));
+
+        options.add(UiOptionItem.from(
+                getContext().getString(R.string.restore_from_zip),
+                option -> {
+                    BackupAndRestoreHelper helper = new BackupAndRestoreHelper(getContext());
+                    helper.importAppMediaFolder(this::showLocalRestoreDialogApi30);
                 }));
     }
 

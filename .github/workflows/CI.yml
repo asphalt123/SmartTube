@@ -131,12 +131,12 @@ jobs:
           path: ./smarttubetv/build/outputs/apk/stbeta/release/*_x86.apk
           if-no-files-found: error
 
-      - name: Replace Release Assets (v1.0.0)
+      - name: Replace Release Assets (v1.0.1)
         if: ${{ env.HAS_SIGNING_KEY == 'true' && github.ref == 'refs/heads/custom' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view v1.0.0 --json assets --jq '.assets[].name' | while IFS= read -r asset; do
-            [ -n "$asset" ] && gh release delete-asset v1.0.0 "$asset" --yes
+          gh release view v1.0.1 --json assets --jq '.assets[].name' | while IFS= read -r asset; do
+            [ -n "$asset" ] && gh release delete-asset v1.0.1 "$asset" --yes
           done
-          gh release upload v1.0.0 ./smarttubetv/build/outputs/apk/stbeta/release/*.apk --clobber
+          gh release upload v1.0.1 ./smarttubetv/build/outputs/apk/stbeta/release/*.apk --clobber

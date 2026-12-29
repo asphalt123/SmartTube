@@ -18,10 +18,24 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.HiddenPrefs;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+import javax.xml.parsers.DocumentBuilder;
+import javax.xml.parsers.DocumentBuilderFactory;
 
 import io.reactivex.disposables.Disposable;
 
@@ -31,6 +45,22 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
     private final Context mContext;
     private static final String SHARED_PREFS_SUBDIR = "shared_prefs";
     private static final String FILES_SUBDIR = "files";
+    private static final String ANONYMOUS_PROFILE_NAME = "anonymous";
+    private static final String LAST_PROFILE_NAME = "last_profile_name";
+    private static final String MULTI_PROFILES = "multi_profiles";
+    private static final String[] PROFILE_PREF_KEYS = {
+            "general_data", "main_ui_data2", "video_player_data", "video_player_tweaks_data", "blocked_channel_data"
+    };
+    private static final String[] ALWAYS_PROFILE_PREF_KEYS = {
+            "state_updater_data", "channel_group_data", "sidebar_data"
+    };
+    private static final String[] PLAIN_PREF_KEYS = {
+            "search_data", "content_block_data", "device_link_data", "new_video_counter_data",
+            "NetworkData", "DeArrowData"
+    };
+    private static final String[] MEDIA_SERVICE_PREF_KEYS = {
+            "channel_group_data", "notification_data", "playlist_group_data", "search_tag_data"
+    };
     private final File mSharedPrefsDir;
     private final File mFilesDir;
     private final List<File> mBackupDirs;
@@ -64,9 +94,21 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
             return;
         }
 
-        File externalDir = getExternalStorageDirectory();
+        addBackupDirs(getExternalStorageDirectory());
+
+        File mediaDir = FileHelpers.getExternalMediaDirectory(mContext);
+
+        if (mediaDir != null && !mediaDir.equals(getExternalStorageDirectory())) {
+            addBackupDirs(mediaDir);
+        }
+    }
+
+    private void addBackupDirs(File externalDir) {
         // Main backup dir
-        mBackupDirs.add(createBackupDir(new File(externalDir, String.format("data/%s", mContext.getPackageName()))));
+        File mainBackupDir = createBackupDir(new File(externalDir, String.format("data/%s", mContext.getPackageName())));
+        if (!mBackupDirs.contains(mainBackupDir)) {
+            mBackupDirs.add(mainBackupDir);
+        }
 
         File dataDir = new File(externalDir, "data");
 
@@ -205,23 +247,37 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
         Log.d(TAG, "App just updated. Restoring data...");
 
         File currentBackup = getBackupCheck(backupName);
+
+        if (currentBackup == null) {
+            Log.d(TAG, "Oops. Backup folder not found.");
+            return;
+        }
+
         File sharedPrefsBackupDir = new File(currentBackup, SHARED_PREFS_SUBDIR);
         File filesBackupDir = new File(currentBackup, FILES_SUBDIR);
+        boolean hasFilesBackup = !FileHelpers.isEmpty(filesBackupDir);
 
-        if (FileHelpers.isEmpty(sharedPrefsBackupDir)) {
+        if (FileHelpers.isEmpty(sharedPrefsBackupDir) && FileHelpers.isEmpty(filesBackupDir)) {
             Log.d(TAG, "Oops. Backup folder is empty.");
             MessageHelpers.showLongMessage(mContext, "Oops. Backup folder is empty.");
             return;
         }
 
-        if (mSharedPrefsDir.isDirectory()) {
+        if (mSharedPrefsDir.isDirectory() && !FileHelpers.isEmpty(sharedPrefsBackupDir)) {
             // remove old data
             FileHelpers.delete(mSharedPrefsDir);
         }
 
-        FileHelpers.copy(sharedPrefsBackupDir, mSharedPrefsDir);
-        FileHelpers.copy(filesBackupDir, mFilesDir);
+        if (!FileHelpers.isEmpty(sharedPrefsBackupDir)) {
+            FileHelpers.copy(sharedPrefsBackupDir, mSharedPrefsDir);
+        }
+
+        if (!FileHelpers.isEmpty(filesBackupDir)) {
+            FileHelpers.copy(filesBackupDir, mFilesDir);
+        }
+
         fixFileNames(mSharedPrefsDir);
+        normalizeRestoredPrefs(!hasFilesBackup);
 
         MessageHelpers.showMessage(mContext, R.string.msg_done);
 
@@ -244,6 +300,251 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
                 FileHelpers.copy(file, new File(file.getParentFile(), targetName));
                 FileHelpers.delete(file);
             }
+        }
+    }
+
+    /**
+     * Convert profile-prefixed official SmartTube data into the plain keys used by this build.
+     */
+    private void normalizeRestoredPrefs(boolean preferXml) {
+        File prefsXml = findRestoredPrefsXml();
+        Map<String, String> xmlPrefs = new HashMap<>();
+
+        if (prefsXml != null) {
+            readPrefsXml(prefsXml, xmlPrefs);
+        }
+
+        String profileName = xmlPrefs.get(LAST_PROFILE_NAME);
+
+        if (profileName != null && profileName.isEmpty()) {
+            profileName = null;
+        }
+
+        boolean multiProfiles = "true".equalsIgnoreCase(xmlPrefs.get(MULTI_PROFILES));
+
+        normalizeAppPrefsDir(new File(mFilesDir, "app_prefs"), profileName, multiProfiles, xmlPrefs, preferXml);
+        normalizeYtServicePrefs(new File(mFilesDir, "yt_service_prefs"), profileName);
+    }
+
+    private void normalizeAppPrefsDir(File appPrefsDir, String profileName, boolean multiProfiles, Map<String, String> xmlPrefs, boolean preferXml) {
+        if (!appPrefsDir.exists()) {
+            appPrefsDir.mkdirs();
+        }
+
+        File[] files = appPrefsDir.listFiles();
+        Set<String> existingKeys = new HashSet<>();
+
+        if (files != null) {
+            for (File file : files) {
+                if (file.isFile()) {
+                    existingKeys.add(file.getName());
+                }
+            }
+        }
+
+        List<String> keys = new ArrayList<>();
+        Collections.addAll(keys, PROFILE_PREF_KEYS);
+        Collections.addAll(keys, ALWAYS_PROFILE_PREF_KEYS);
+        Collections.addAll(keys, PLAIN_PREF_KEYS);
+
+        for (String key : keys) {
+            boolean alwaysProfile = Helpers.equalsAny(key, ALWAYS_PROFILE_PREF_KEYS);
+            boolean preferProfile = multiProfiles || alwaysProfile;
+
+            if (preferXml) {
+                String xmlData = findXmlPrefValue(xmlPrefs, key, profileName, preferProfile);
+
+                if (xmlData != null) {
+                    FileHelpers.stringToFile(xmlData, new File(appPrefsDir, key));
+                    existingKeys.add(key);
+                    continue;
+                }
+            }
+
+            File sourceFile = null;
+
+            if (preferProfile) {
+                sourceFile = findPrefixedFile(appPrefsDir, key, profileName, existingKeys);
+            } else if (!existingKeys.contains(key)) {
+                sourceFile = findPrefixedFile(appPrefsDir, key, profileName, existingKeys);
+            }
+
+            if (sourceFile != null) {
+                String data = FileHelpers.getFileContents(sourceFile);
+
+                if (data != null) {
+                    FileHelpers.stringToFile(data, new File(appPrefsDir, key));
+                    existingKeys.add(key);
+                }
+                continue;
+            }
+
+            if (existingKeys.contains(key)) {
+                continue;
+            }
+
+            if (!preferXml) {
+                String xmlData = findXmlPrefValue(xmlPrefs, key, profileName, preferProfile);
+
+                if (xmlData != null) {
+                    FileHelpers.stringToFile(xmlData, new File(appPrefsDir, key));
+                    existingKeys.add(key);
+                }
+            }
+        }
+    }
+
+    private String findXmlPrefValue(Map<String, String> xmlPrefs, String key, String profileName, boolean preferProfile) {
+        if (preferProfile) {
+            String value = findPrefixedXmlValue(xmlPrefs, key, profileName);
+            return value != null ? value : xmlPrefs.get(key);
+        } else {
+            String value = xmlPrefs.get(key);
+            return value != null ? value : findPrefixedXmlValue(xmlPrefs, key, profileName);
+        }
+    }
+
+    private File findPrefixedFile(File appPrefsDir, String key, String profileName, Set<String> existingKeys) {
+        String suffix = "_" + key;
+
+        if (profileName != null) {
+            String name = profileName + suffix;
+            if (existingKeys.contains(name)) {
+                return new File(appPrefsDir, name);
+            }
+        }
+
+        String anonymousName = ANONYMOUS_PROFILE_NAME + suffix;
+        if (existingKeys.contains(anonymousName)) {
+            return new File(appPrefsDir, anonymousName);
+        }
+
+        for (String name : existingKeys) {
+            if (name.endsWith(suffix)) {
+                return new File(appPrefsDir, name);
+            }
+        }
+
+        return null;
+    }
+
+    private String findPrefixedXmlValue(Map<String, String> xmlPrefs, String key, String profileName) {
+        if (profileName != null) {
+            String value = xmlPrefs.get(profileName + "_" + key);
+            if (value != null) {
+                return value;
+            }
+        }
+
+        String anonymousValue = xmlPrefs.get(ANONYMOUS_PROFILE_NAME + "_" + key);
+        if (anonymousValue != null) {
+            return anonymousValue;
+        }
+
+        String suffix = "_" + key;
+
+        for (Map.Entry<String, String> entry : xmlPrefs.entrySet()) {
+            if (entry.getKey().endsWith(suffix)) {
+                return entry.getValue();
+            }
+        }
+
+        return null;
+    }
+
+    private void normalizeYtServicePrefs(File dir, String profileName) {
+        if (dir == null || !dir.isDirectory()) {
+            return;
+        }
+
+        for (String key : MEDIA_SERVICE_PREF_KEYS) {
+            String suffix = "_" + key;
+            File anonymousFile = new File(dir, ANONYMOUS_PROFILE_NAME + suffix);
+            File sourceFile = null;
+
+            if (profileName != null) {
+                File namedFile = new File(dir, profileName + suffix);
+                if (namedFile.isFile()) {
+                    sourceFile = namedFile;
+                }
+            }
+
+            if (sourceFile == null && anonymousFile.isFile()) {
+                sourceFile = anonymousFile;
+            }
+
+            if (sourceFile == null) {
+                File[] files = dir.listFiles();
+
+                if (files != null) {
+                    for (File file : files) {
+                        if (file.isFile() && file.getName().endsWith(suffix)) {
+                            sourceFile = file;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (sourceFile != null && !sourceFile.equals(anonymousFile)) {
+                FileHelpers.copy(sourceFile, anonymousFile);
+            }
+        }
+    }
+
+    private File findRestoredPrefsXml() {
+        File target = new File(mSharedPrefsDir, mContext.getPackageName() + "_preferences.xml");
+
+        if (target.isFile()) {
+            return target;
+        }
+
+        Collection<File> files = FileHelpers.listFileTree(mSharedPrefsDir);
+
+        for (File file : files) {
+            if (file.getName().endsWith("_preferences.xml")) {
+                return file;
+            }
+        }
+
+        return null;
+    }
+
+    private void readPrefsXml(File xmlFile, Map<String, String> result) {
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            DocumentBuilder builder = factory.newDocumentBuilder();
+            Document document = builder.parse(xmlFile);
+
+            NodeList strings = document.getElementsByTagName("string");
+            for (int i = 0; i < strings.getLength(); i++) {
+                Node node = strings.item(i);
+
+                if (node instanceof Element) {
+                    Element element = (Element) node;
+                    String name = element.getAttribute("name");
+
+                    if (name != null && !name.isEmpty()) {
+                        result.put(name, element.getTextContent());
+                    }
+                }
+            }
+
+            NodeList booleans = document.getElementsByTagName("boolean");
+            for (int i = 0; i < booleans.getLength(); i++) {
+                Node node = booleans.item(i);
+
+                if (node instanceof Element) {
+                    Element element = (Element) node;
+                    String name = element.getAttribute("name");
+
+                    if (name != null && !name.isEmpty()) {
+                        result.put(name, element.getAttribute("value"));
+                    }
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
         }
     }
 
@@ -333,13 +634,10 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
     public void getBackupNames(OnBackupNames callback) {
         if (FileHelpers.isExternalStorageReadable()) {
             if (hasStoragePermissions(mContext)) {
-                if (hasAccessOnlyToAppFolders()) {
-                    // Try to restore externally copied backup zip (if any)
-                    unpackBackupZip();
-                }
+                unpackBackupZips();
                 callback.onBackupNames(getBackupNames());
             } else {
-                mPendingHandler = () -> callback.onBackupNames(getBackupNames());
+                mPendingHandler = () -> getBackupNames(callback);
                 verifyStoragePermissionsAndReturn();
             }
         }
@@ -355,7 +653,7 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
                 continue;
             }
 
-            if (backupDir.exists()) {
+            if (backupDir.exists() && !names.contains(parentFile.getName())) {
                 names.add(parentFile.getName());
             }
         }
@@ -402,16 +700,99 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
         }
     }
 
-    private void unpackBackupZip() {
-        File[] files = FileHelpers.getExternalMediaDirectory(mContext).listFiles();
-        if (files != null) {
-            for (File file : files) {
-                if (file.getName().endsWith(".zip")) {
-                    mHelper.unpackTempZip(file);
-                    // More than one zip file
-                    //break;
+    private void unpackBackupZips() {
+        File mediaDir = FileHelpers.getExternalMediaDirectory(mContext);
+        File marker = new File(mediaDir, ".unzipped_backups");
+        Set<String> processed = new HashSet<>();
+        String markerData = FileHelpers.getFileContents(marker);
+
+        if (markerData != null) {
+            for (String line : markerData.split("\n")) {
+                if (!line.isEmpty()) {
+                    processed.add(line);
                 }
             }
+        }
+
+        File latestZip = null;
+        Set<String> newIds = new HashSet<>();
+
+        for (File dir : getZipScanDirs()) {
+            File[] files = dir.listFiles();
+
+            if (files == null) {
+                continue;
+            }
+
+            for (File file : files) {
+                if (!file.isFile() || !file.getName().toLowerCase(Locale.US).endsWith(".zip")) {
+                    continue;
+                }
+
+                String id = file.getAbsolutePath() + "|" + file.length() + "|" + file.lastModified();
+
+                if (processed.contains(id) || newIds.contains(id)) {
+                    continue;
+                }
+
+                if (!mHelper.isBackupZip(file)) {
+                    continue;
+                }
+
+                newIds.add(id);
+
+                if (latestZip == null || file.lastModified() > latestZip.lastModified()) {
+                    latestZip = file;
+                }
+            }
+        }
+
+        if (!newIds.isEmpty()) {
+            if (latestZip != null) {
+                mHelper.unpackTempZip(latestZip, getExternalStorageDirectory(), false);
+            }
+
+            processed.addAll(newIds);
+
+            StringBuilder builder = new StringBuilder();
+            for (String line : processed) {
+                builder.append(line).append('\n');
+            }
+            FileHelpers.stringToFile(builder.toString(), marker);
+        }
+    }
+
+    private List<File> getZipScanDirs() {
+        List<File> dirs = new ArrayList<>();
+
+        if (mForceApi30) {
+            addDir(dirs, getRestoreRootPath());
+            addDir(dirs, FileHelpers.getExternalMediaDirectory(mContext));
+            return dirs;
+        }
+
+        File externalDir = Environment.getExternalStorageDirectory();
+
+        addDir(dirs, getRestoreRootPath());
+        addDir(dirs, FileHelpers.getExternalMediaDirectory(mContext));
+        addDir(dirs, new File(externalDir, "Download"));
+        addDir(dirs, new File(externalDir, "Downloads"));
+        addDir(dirs, new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), BackupAndRestoreHelper.BACKUP_FOLDER_NAME));
+        addDir(dirs, new File(externalDir, "data"));
+        addDir(dirs, externalDir);
+
+        return dirs;
+    }
+
+    private void addDir(List<File> dirs, String path) {
+        if (path != null) {
+            addDir(dirs, new File(path));
+        }
+    }
+
+    private void addDir(List<File> dirs, File dir) {
+        if (dir != null && dir.isDirectory() && !dirs.contains(dir)) {
+            dirs.add(dir);
         }
     }
 }
