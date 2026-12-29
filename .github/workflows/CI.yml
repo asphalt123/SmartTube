@@ -72,6 +72,74 @@ jobs:
             echo "Verified signature: $(basename "$apk")"
           done
 
+      - name: Generate Update Manifest
+        env:
+          VERSION_NAME: ${{ steps.get_version.outputs.VERSION_NAME }}
+          RELEASE_TAG: v1.0.1
+        run: |
+          python3 - <<'PY'
+          import glob
+          import json
+          import os
+          import subprocess
+
+          out_dir = "smarttubetv/build/outputs/apk/stbeta/release"
+          version_name = os.environ["VERSION_NAME"]
+          release_tag = os.environ["RELEASE_TAG"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+
+          version_codes = []
+          with open("smarttubetv/build.gradle", encoding="utf-8") as build_file:
+              for line in build_file:
+                  parts = line.strip().split()
+                  if len(parts) >= 2 and parts[0] == "versionCode" and parts[1].isdigit():
+                      version_codes.append(int(parts[1]))
+          if not version_codes:
+              raise SystemExit("versionCode not found in smarttubetv/build.gradle")
+          version_code = version_codes[0]
+
+          def find_apk(abi):
+              matches = sorted(glob.glob(f"{out_dir}/SmartTube_beta_{version_name}_{abi}.apk"))
+              if len(matches) != 1:
+                  raise SystemExit(f"Expected one {abi} APK for version {version_name}, found: {matches}")
+              return matches[0]
+
+          abis = ["universal", "arm64-v8a", "armeabi-v7a", "x86"]
+          urls = {
+              abi: f"https://github.com/{repo}/releases/download/{release_tag}/{os.path.basename(find_apk(abi))}"
+              for abi in abis
+          }
+
+          changelog = subprocess.check_output(
+              ["git", "log", "-5", "--pretty=format:%s"], text=True
+          ).splitlines()
+          changelog = [line.strip() for line in changelog if line.strip()]
+
+          manifest = {
+              "package": {
+                  "downloadUrl": urls["universal"],
+                  "downloadUrlList_arm64-v8a": [urls["arm64-v8a"]],
+                  "downloadUrlList_armeabi-v7a": [urls["armeabi-v7a"]],
+                  "downloadUrlList_x86": [urls["x86"]],
+                  "downloadUrlList": [
+                      urls["arm64-v8a"],
+                      urls["universal"],
+                      urls["armeabi-v7a"],
+                      urls["x86"],
+                  ],
+              },
+              version_name: {
+                  "versionCode": version_code,
+                  "changelog": changelog,
+              },
+          }
+
+          with open("smarttube_apk.json", "w", encoding="utf-8") as manifest_file:
+              json.dump(manifest, manifest_file, indent=2, ensure_ascii=False)
+              manifest_file.write("\n")
+          print(json.dumps(manifest, indent=2, ensure_ascii=False))
+          PY
+
       - name: VirusTotal Scan
         if: ${{ env.HAS_VT_KEY == 'true' }}
         id: vt
@@ -139,4 +207,4 @@ jobs:
           gh release view v1.0.1 --json assets --jq '.assets[].name' | while IFS= read -r asset; do
             [ -n "$asset" ] && gh release delete-asset v1.0.1 "$asset" --yes
           done
-          gh release upload v1.0.1 ./smarttubetv/build/outputs/apk/stbeta/release/*.apk --clobber
+          gh release upload v1.0.1 ./smarttubetv/build/outputs/apk/stbeta/release/*.apk ./smarttube_apk.json --clobber
